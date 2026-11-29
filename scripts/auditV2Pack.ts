@@ -250,8 +250,18 @@ const text = [
             ],
             [
                 'Bug Heaven',
-                '`F023`',
-                'Compare room and layer against another location in The Thunderhead. Leave on The Sky if indistinguishable.',
+                '`F023`; layer 13 appears in the minigame patch',
+                'Check the normal landing, minigame and exit. Fall back to Thunderhead unless the telemetry distinguishes the island.',
+            ],
+            [
+                "Beedle's Island and Bamboo Island exterior",
+                '`F020` (Bamboo interior: `F019r`)',
+                'Confirm a stable landing discriminator; stage alone opens The Sky.',
+            ],
+            [
+                'Thunderhead, Isle of Songs and Skyloft interiors',
+                '`F023`, `F010r`, `F008r`, `F002r`',
+                'Verify entrance and return, including both Beedle airshop contexts and Isle of Songs exterior (shared with Thunderhead).',
             ],
             [
                 'Lumpy Pumpkin exterior',

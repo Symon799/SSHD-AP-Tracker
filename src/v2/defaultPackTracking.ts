@@ -26,6 +26,11 @@ export const defaultTrackingRules: Readonly<Record<string, LocationRule[]>> = {
     Bazaar: stages('F004r'),
     'Waterfall Cave': stages('D000'),
     'Lumpy Pumpkin': stages('F011r'),
+    'Inside the Goddess Statue': stages('F008r'),
+    "Beedle's Airshop": stages('F002r'),
+    'Bamboo Island': stages('F019r'),
+    Thunderhead: stages('F023'),
+    'Isle of Songs': stages('F010r'),
 
     'Sealed Grounds': stages('F401'),
     'Sealed Temple': stages('F402'),

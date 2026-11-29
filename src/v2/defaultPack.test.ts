@@ -21,12 +21,18 @@ it('ships all three surface provinces alongside the Sky and Skyloft maps', () =>
     for (const part of parts)
         expect(part.length).toBeLessThan(100 * 1024 * 1024);
     const document = decodeArchive(Buffer.concat(parts));
-    expect(document.pack.name).toBe('SSHD V2 - Refresh V3');
-    expect(document.pack.maps).toHaveLength(77);
+    expect(document.pack.name).toBe('SSHD V2 - Update V2');
+    expect(document.pack.maps).toHaveLength(83);
     expect(placedChecks(document.pack).size).toBe(15016);
     expect(document.pack.maps.map((map) => map.name)).toEqual(
         expect.arrayContaining([
             'Bug Heaven',
+            'Thunderhead',
+            'Bamboo Island',
+            "Beedle's Island",
+            "Beedle's Airshop",
+            'Inside the Goddess Statue',
+            'Isle of Songs',
             'Lumpy Pumpkin',
             'Temple of Time',
             'LMF Boss Room',
@@ -65,7 +71,11 @@ it('ships all three surface provinces alongside the Sky and Skyloft maps', () =>
         return tracked.maps.find((map) => map.id === mapId)?.name;
     };
     expect(mapFor({ stage: 'F020' })).toBe('The Sky');
-    expect(mapFor({ stage: 'F023', room: 0, layer: 0 })).toBe('The Sky');
+    expect(mapFor({ stage: 'F023', room: 0, layer: 0 })).toBe('Thunderhead');
+    expect(mapFor({ stage: 'F019r' })).toBe('Bamboo Island');
+    expect(mapFor({ stage: 'F010r' })).toBe('Isle of Songs');
+    expect(mapFor({ stage: 'F008r' })).toBe('Inside the Goddess Statue');
+    expect(mapFor({ stage: 'F002r' })).toBe("Beedle's Airshop");
     expect(mapFor({ stage: 'F011r' })).toBe('Lumpy Pumpkin');
     for (const room of [undefined, 0, 1, 6])
         expect(mapFor({ stage: 'F001r', room })).toBe('Knight Academy');
@@ -113,7 +123,16 @@ it('ships all three surface provinces alongside the Sky and Skyloft maps', () =>
     expect(checks('lanayru').length).toBeGreaterThan(3727);
     expect(checks('skyloft').length).toBeGreaterThan(795);
     expect(checks('world')).toHaveLength(15016);
-    expect(Object.keys(routed.mapParents!)).toHaveLength(76);
+    expect(Object.keys(routed.mapParents!)).toHaveLength(82);
+    expect(routed.mapParents).toEqual(document.pack.mapParents);
+    for (const [child, parent] of [
+        ['Isle of Songs', 'Thunderhead'],
+        ["Beedle's Airshop", "Beedle's Island"],
+        ['Inside the Goddess Statue', 'Skyloft'],
+        ['Hall of Robots', 'LMF Boss Room'],
+        ['Volcano Caves', 'Volcano Summit'],
+    ])
+        expect(routed.mapParents?.[map(child).id], child).toBe(map(parent).id);
     expect(map('Faron Woods').markers).toHaveLength(100);
     expect(map('Skyview Temple').markers).toHaveLength(131);
     expect(mapCheckIds(routed, map('Ancient Cistern B1').id)).toHaveLength(4);
@@ -124,10 +143,48 @@ it('ships all three surface provinces alongside the Sky and Skyloft maps', () =>
         ),
     );
     const arrivals = routed.maps.flatMap((m) => m.entranceIds);
-    expect(links).toHaveLength(72);
-    expect(new Set(links.map((marker) => marker.exitId)).size).toBe(72);
-    expect(arrivals).toHaveLength(174);
+    expect(links).toHaveLength(74);
+    expect(new Set(links.map((marker) => marker.exitId)).size).toBe(74);
+    expect(arrivals).toHaveLength(177);
     expect(arrivals.every((id) => areaGraph.entrances[id])).toBe(true);
+    for (const [name, count] of [
+        ['Bamboo Island', 2],
+        ['Isle of Songs', 2],
+        ['Inside the Goddess Statue', 1],
+    ] as const)
+        expect(map(name).entranceIds).toHaveLength(count);
+    const statue = map('Inside the Goddess Statue');
+    const statueDoor = links.find((link) => link.targetMapId === statue.id);
+    expect(map('Skyloft').markers).toContain(statueDoor);
+    expect(
+        statue.markers.some(
+            (link) =>
+                link.kind === 'link' &&
+                Boolean(link.exitId) &&
+                link.targetMapId === 'skyloft',
+        ),
+    ).toBe(true);
+    for (const [source, target] of [
+        ['The Sky', 'Bamboo Island'],
+        ['Thunderhead', 'Isle of Songs'],
+        ['Skyloft', "Beedle's Airshop"],
+    ])
+        expect(
+            map(source).markers.find(
+                (link) =>
+                    link.kind === 'link' && link.targetMapId === map(target).id,
+            ),
+        ).not.toHaveProperty('exitId');
+    expect(
+        map('Knight Academy').markers.some(
+            (marker) =>
+                marker.kind === 'checks' &&
+                marker.checkIds.some((id) =>
+                    id.endsWith('Deliver Kikwi to Owlan'),
+                ) &&
+                marker.note?.includes('Oolo'),
+        ),
+    ).toBe(true);
     const academy = map('Knight Academy');
     expect(
         academy.entranceIds.map((id) =>

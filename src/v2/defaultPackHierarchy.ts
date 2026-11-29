@@ -15,6 +15,11 @@ const defaultBranches = {
 };
 
 export function applyDefaultMapHierarchy(pack: MapPack): MapPack {
+    if (
+        pack.mapParents &&
+        Object.keys(pack.mapParents).length === pack.maps.length - 1
+    )
+        return pack;
     const byName = new Map(pack.maps.map((map) => [map.name, map.id]));
     const parents = new Map(Object.entries(mapParents(pack)));
     for (const [name, children] of Object.entries(defaultBranches)) {

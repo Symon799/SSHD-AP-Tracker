@@ -23,7 +23,13 @@ Knight Academy floors and added the boss and reward maps for Earth Temple and
 Fire Sanctuary. The Academy's six arrivals now share one map. Six links were
 marked as children so the province and dungeon totals still include the
 detailed maps; Skyloft now also counts 11 previously unaggregated Academy checks.
-It contains 77 maps and 15,016 unique check placements,
+On 2026-11-29, Ray's **UpdateV2.zip** added Thunderhead, Bamboo Island, Beedle's
+Island, Beedle's Airshop, Inside the Goddess Statue and Isle of Songs. It also
+updated The Sky, Bug Heaven and Fire Dragon's Lair artwork, adjusted Fire
+Sanctuary placements, and added the Owlan delivery note. Ray's full hierarchy
+is preserved, including Hall of Robots under LMF Boss Room and Volcano Caves
+under Volcano Summit.
+The pack contains 83 maps and 15,016 unique check placements,
 with no unused or byte-identical duplicate images. It is used for a fresh
 workspace and the editor's **New pack** action. Authored placements are preserved.
 
@@ -92,17 +98,21 @@ thereof. Imported packs and existing local drafts are not retroactively edited.
 
 ### Player following
 
-- Current baseline: 74 of 77 maps (111 rules), excluding the Eldin Province
-  navigation overview and two gameplay maps. Validate with a real Rust build
+- Current baseline: 79 of 83 maps (111 rules), excluding the Eldin Province
+  navigation overview and three gameplay maps. Validate with a real Rust build
   that publishes `tracker_location`, especially full stage suffixes, room/layer
   updates, and a snapshot when the tracker connects after Link is already in game.
 - Verify that `S000`, `S200` and all nine `D003_*` stages open the new maps.
   Sky Keep is one authored image for all of its rooms.
 - Follow Player for the revised Silent Realms still uses `S100` and `S300`.
   Verify entry and return in a real trial shuffle seed.
-- Bug Heaven shares `F023` with the Thunderhead; no distinguishing room/layer is
-  confirmed, so use The Sky. The Lumpy Pumpkin interior has `F011r`; the exterior
-  is part of `F020` and stays on The Sky.
+- Thunderhead uses `F023`; Isle of Songs interior uses `F010r`. Bug Heaven
+  shares `F023`: layer 13 is referenced during the minigame, but a normal
+  landing discriminator is not confirmed, so use Thunderhead as the fallback.
+- The statue interior uses `F008r` and Beedle's Airshop uses `F002r`. Use
+  `F019r` for Bamboo Island interior. The exteriors of Bamboo Island, Beedle's
+  Island and Lumpy Pumpkin share `F020` and fall back to The Sky. Lumpy Pumpkin
+  interior still uses `F011r`. Confirm these transitions with live telemetry.
 - Ancient Cistern B1 now uses `D101` room 4, based on its four placed checks.
   Verify it live and look for additional basement rooms. Sandship B3 still has
   no rule. Sandship's
@@ -115,8 +125,8 @@ thereof. Imported packs and existing local drafts are not retroactively edited.
 
 ### Entrance randomizer
 
-- Current baseline: 72 physical links out of 292, and 174 arrival IDs out of
-  188. The rest of the map links include navigation shortcuts, not 220 missing
+- Current baseline: 74 physical links out of 310, and 177 arrival IDs out of
+  188. The rest of the map links include navigation shortcuts, not 236 missing
   connections. Manual entrance choices route verified links. Client-driven
   discovery remains separate; see [V2 Autotracking](V2_AUTOTRACKING.md).
 - Confirm the six new directions for Sky Keep and the two Silent Realms in a
@@ -132,7 +142,12 @@ thereof. Imported packs and existing local drafts are not retroactively edited.
   existing map overview and **Back to** shortcuts are not those exits. Bird
   statue landings are mapped as destinations; the province links are not treated
   as individual dives. The spawn itself does not have a physical map marker.
-- Missing destination maps: Skyloft house interiors, the Statue of the Goddess interior, Bamboo Island and
-  Isle of Songs. The synthetic SSHD Start Entrance is intentionally excluded.
+- Verify both statue door directions in an interior ER seed. The Bamboo Island
+  and Isle of Songs maps each own both their interior and exterior arrivals
+  because they cover both sets of checks. Add or confirm four physical door
+  markers for these two entrances and their returns; the inter-map shortcuts
+  are not the doors. Beedle's Airshop is not in the current shuffle pool.
+- Missing destination maps: ten Skyloft house interiors. The synthetic SSHD
+  Start Entrance is intentionally excluded.
   Decide whether to add dedicated maps or confirmed coarse destinations when the
   contributors provide more detail. Test both coupled and decoupled ER in game.

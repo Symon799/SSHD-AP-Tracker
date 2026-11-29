@@ -112,9 +112,15 @@ test('V2 bundled pack preserves local edits and becomes the base for New pack', 
     ).toBeVisible();
     await expect(
         page.locator('[aria-label="Maps"] [data-map-tree-row]'),
-    ).toHaveCount(77);
+    ).toHaveCount(83);
     for (const name of [
         'Bug Heaven',
+        'Thunderhead',
+        'Bamboo Island',
+        "Beedle's Island",
+        "Beedle's Airshop",
+        'Inside the Goddess Statue',
+        'Isle of Songs',
         'Lumpy Pumpkin',
         'Temple of Time',
         'LMF Boss Room',
@@ -340,6 +346,10 @@ test('V2 bundled short hovers stay beside the marker and inside the viewport', a
         .getByRole('combobox', { name: 'Offline preset' })
         .selectOption('all-blades');
     await page.locator('[data-marker-id="to-skyloft"]').click();
+    await expect(
+        page.getByTestId('map-stage').getByRole('img'),
+    ).toHaveAttribute('alt', 'Skyloft');
+    await page.keyboard.press('Escape');
     const point = page.locator(
         '[data-marker-id="17b58630-5094-480c-bd5c-12aff3da1844"]',
     );

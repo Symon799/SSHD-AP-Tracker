@@ -7,6 +7,12 @@ type Direction = readonly [source: string, target: string, exit: string];
 const pairs = [
     [
         'Skyloft',
+        'Inside the Goddess Statue',
+        'Upper Skyloft -> Inside the Statue of the Goddess',
+        'Inside the Statue of the Goddess -> Upper Skyloft',
+    ],
+    [
+        'Skyloft',
         'Sky Keep',
         'Central Skyloft -> Sky Keep',
         'Sky Keep -> Central Skyloft',
@@ -236,7 +242,11 @@ const arrivals: Record<string, readonly string[]> = {
     'Sky Keep': ['Sky Keep'],
     "The Goddess's Silent Realm": ["The Goddess's Silent Realm"],
     "Din's Silent Realm": ["Din's Silent Realm"],
-    'The Sky': ['Sky', 'The Thunderhead'],
+    'The Sky': ['Sky'],
+    Thunderhead: ['The Thunderhead'],
+    'Bamboo Island': ['Bamboo Island'],
+    'Isle of Songs': ['Isle of Songs'],
+    'Inside the Goddess Statue': ['Inside the Statue of the Goddess'],
     Skyloft: [
         'Central Skyloft',
         'Upper Skyloft',
