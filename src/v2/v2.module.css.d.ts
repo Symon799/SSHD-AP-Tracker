@@ -70,6 +70,11 @@ declare const classNames: {
     readonly horizontalDivider: 'horizontalDivider';
     readonly catalogueStack: 'catalogueStack';
     readonly mapsPane: 'mapsPane';
+    readonly mapTree: 'mapTree';
+    readonly mapTreeRow: 'mapTreeRow';
+    readonly mapTreeToggle: 'mapTreeToggle';
+    readonly mapTreeMap: 'mapTreeMap';
+    readonly mapTreeUnassigned: 'mapTreeUnassigned';
     readonly cataloguePane: 'cataloguePane';
     readonly catalogueViewport: 'catalogueViewport';
     readonly catalogueActions: 'catalogueActions';

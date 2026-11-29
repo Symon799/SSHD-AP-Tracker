@@ -875,14 +875,73 @@
     flex-shrink: 0;
     gap: 8px;
 }
-.mapsPane .list > button {
-    height: auto;
-    min-height: 46px;
-    line-height: 1.3;
+.mapTree {
+    padding-bottom: 4px;
 }
-.mapsPane .list small {
-    margin-top: 3px;
+.mapTreeRow {
+    position: relative;
+    display: flex;
+    align-items: center;
+    border-radius: 4px;
+    min-width: 0;
+    padding-inline-start: var(--map-tree-indent);
+}
+.app .mapTreeToggle {
+    width: 18px;
+    flex: 0 0 18px;
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: 10px;
+}
+.app .mapTreeMap {
+    flex: 1;
+    width: 0;
+    min-height: 24px;
+    padding: 2px 5px;
+    border-color: transparent;
+    background: transparent;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.mapTreeMap[draggable='true'] {
+    cursor: grab;
+}
+.mapTreeUnassigned {
+    margin-top: 4px;
+    padding: 4px 6px;
     font-size: 11px;
+    font-weight: 600;
+    border-radius: 4px;
+}
+.mapTree [data-drop-target='inside'] {
+    outline: 1px solid var(--scheme-inLogic);
+    outline-offset: -1px;
+    background: color-mix(
+        in srgb,
+        var(--scheme-inLogic) 15%,
+        var(--scheme-background)
+    );
+}
+.mapTreeRow[data-drop-target='before']::after,
+.mapTreeRow[data-drop-target='after']::after {
+    position: absolute;
+    z-index: 1;
+    inset-inline: calc(var(--map-tree-indent) + 18px) 0;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--scheme-inLogic);
+    pointer-events: none;
+    content: '';
+}
+.mapTreeRow[data-drop-target='before']::after {
+    inset-block-start: 0;
+}
+.mapTreeRow[data-drop-target='after']::after {
+    inset-block-end: 0;
 }
 .cataloguePane {
     display: flex;

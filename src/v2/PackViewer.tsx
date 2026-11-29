@@ -265,12 +265,7 @@ export default function PackViewer({
                       : undefined,
               )
             : undefined;
-    const checksOnMap = (id: string) =>
-        mapCheckIds(
-            pack,
-            id,
-            (marker) => destination(marker) === marker.targetMapId,
-        );
+    const checksOnMap = (id: string) => mapCheckIds(pack, id);
     const summaries = Object.fromEntries(
         map.markers.map((marker) => [
             marker.id,

@@ -18,7 +18,12 @@ checks.
 Ray's **Realms-V2.zip** then replaced only Farore's and Nayru's Silent Realm
 layouts. The individual markers are kept as authored; shuffled relic positions
 are not verified per seed. Both trial returns now have physical game links.
-It contains 74 maps and 15,016 unique check placements,
+On 2026-11-25, Ray's **Refresh-V3.zip** replaced the full layout, merged both
+Knight Academy floors and added the boss and reward maps for Earth Temple and
+Fire Sanctuary. The Academy's six arrivals now share one map. Six links were
+marked as children so the province and dungeon totals still include the
+detailed maps; Skyloft now also counts 11 previously unaggregated Academy checks.
+It contains 77 maps and 15,016 unique check placements,
 with no unused or byte-identical duplicate images. It is used for a fresh
 workspace and the editor's **New pack** action. Authored placements are preserved.
 
@@ -46,6 +51,12 @@ small viewports. Changing the native size affects all viewport scales.
 Existing interaction tests use a frozen V1 layout fixture. Separate bundled-pack
 browser tests exercise the contributor default, resizing, New pack and draft
 preservation.
+
+The editor's map hierarchy is separate from map links. The default pack fills
+in missing geographic parents via `src/v2/defaultPackHierarchy.ts` so every
+map rolls up to The Sky. When merging another layout, check new or renamed
+maps and reparented branches. The hierarchy determines which checks roll up;
+entrance links still resolve to their actual destination before counting.
 
 ## Required checks on every pack merge
 
@@ -81,7 +92,7 @@ thereof. Imported packs and existing local drafts are not retroactively edited.
 
 ### Player following
 
-- Current baseline: 71 of 74 maps (117 rules), excluding the Eldin Province
+- Current baseline: 74 of 77 maps (111 rules), excluding the Eldin Province
   navigation overview and two gameplay maps. Validate with a real Rust build
   that publishes `tracker_location`, especially full stage suffixes, room/layer
   updates, and a snapshot when the tracker connects after Link is already in game.
@@ -96,14 +107,17 @@ thereof. Imported packs and existing local drafts are not retroactively edited.
   Verify it live and look for additional basement rooms. Sandship B3 still has
   no rule. Sandship's
   escape stage stays on the province fallback; verify any remaining unclassified
-  rooms in the three dungeons with split floors. Knight Academy room 0 spans both
-  floors and stays on Skyloft unless telemetry can distinguish them reliably.
+  rooms in the three dungeons with split floors.
+- Knight Academy now uses `F001r` for both floors, including shared room 0.
+  Confirm the transition between Skyloft and both floors in game. Verify the
+  four room-specific stages `B200`, `B210`, `B201` and `B201_1` on entry
+  and return from the new boss and reward maps.
 
 ### Entrance randomizer
 
-- Current baseline: 72 physical links out of 250, and 174 arrival IDs out of
-  188. The rest of the map links include navigation shortcuts, not 178 missing
-  connections. Manual entrance choices now route verified links. Client-driven
+- Current baseline: 72 physical links out of 292, and 174 arrival IDs out of
+  188. The rest of the map links include navigation shortcuts, not 220 missing
+  connections. Manual entrance choices route verified links. Client-driven
   discovery remains separate; see [V2 Autotracking](V2_AUTOTRACKING.md).
 - Confirm the six new directions for Sky Keep and the two Silent Realms in a
   real dungeon/trial ER seed, including their returns.
@@ -111,6 +125,8 @@ thereof. Imported packs and existing local drafts are not retroactively edited.
   Sparring Hall, Bazaar, Waterfall Cave, Lumpy Pumpkin, the Great Tree, Mogma
   Turf, Temple of Time north/south, Construction Bay upper/lower and Pirate
   Stronghold top/side. Their arrivals are already assigned where the map exists.
+  Knight Academy's generic Skyloft link is fixed until each physical door can
+  be identified. The new boss and reward links are fixed dungeon routes.
 - Add or verify actual source markers for the Sandship exit, Lake Floria return
   and Volcano Summit toward Fire Sanctuary's exterior. The
   existing map overview and **Back to** shortcuts are not those exits. Bird

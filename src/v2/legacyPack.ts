@@ -142,6 +142,7 @@ export function legacyDocument(logic: Logic): MapDocument {
             id: 'sshd-v2-v1-layout',
             name: 'SSHD · V1 Map Layout',
             maps: [root, ...maps],
+            mapParents: Object.fromEntries(maps.map(({ id }) => [id, root.id])),
         },
         images,
     };

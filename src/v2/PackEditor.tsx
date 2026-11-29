@@ -1,11 +1,4 @@
-import {
-    useCallback,
-    useEffect,
-    useLayoutEffect,
-    useMemo,
-    useRef,
-    useState,
-} from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
     Item,
     Menu,
@@ -37,6 +30,14 @@ import {
 import { MapLinkSettings } from './EntranceBindings';
 import MapAssociationSettings from './MapAssociationSettings';
 import MapCanvas, { Icon } from './MapCanvas';
+import {
+    canSetMapParent,
+    mapParents,
+    parentsAfterDeletion,
+    placeMap,
+    type MapPlacement,
+} from './mapHierarchy';
+import MapHierarchyList from './MapHierarchyList';
 import {
     checkEra,
     linkDestination,
@@ -121,6 +122,7 @@ export default function PackEditor({
         setActiveMapId(id);
     };
     const map = pack.maps.find((entry) => entry.id === mapId) ?? pack.maps[0];
+    const parents = useMemo(() => mapParents(pack), [pack]);
     const markerTitles = useMemo(
         () =>
             Object.fromEntries(
@@ -135,19 +137,7 @@ export default function PackEditor({
                                 : undefined,
                         );
                         const count = destination
-                            ? mapCheckIds(
-                                  pack,
-                                  destination,
-                                  (child) =>
-                                      linkDestination(
-                                          child,
-                                          pack,
-                                          child.exitId
-                                              ? exits[child.exitId]?.entrance
-                                                    ?.id
-                                              : undefined,
-                                      ) === child.targetMapId,
-                              ).length
+                            ? mapCheckIds(pack, destination).length
                             : undefined;
                         return [
                             marker.id,
@@ -159,20 +149,6 @@ export default function PackEditor({
             ),
         [map, pack, exits],
     );
-    const mapListRef = useRef<HTMLDivElement>(null);
-    const activeMapRef = useRef<HTMLButtonElement>(null);
-    useLayoutEffect(() => {
-        const list = mapListRef.current;
-        const active = activeMapRef.current;
-        if (!list || !active) return;
-        const viewport = list.getBoundingClientRect();
-        const button = active.getBoundingClientRect();
-        // Reveal only inside the map list, without moving the page or other panels.
-        if (button.top < viewport.top)
-            list.scrollTop -= viewport.top - button.top;
-        else if (button.bottom > viewport.bottom)
-            list.scrollTop += button.bottom - viewport.bottom;
-    });
     const [selectedId, setSelectedRaw] = useState<string>();
     const [memberSelection, setMemberSelection] = useState<Set<string>>(
         () => new Set(),
@@ -291,6 +267,12 @@ export default function PackEditor({
         const stamped = update(next);
         setMessage('');
         return stamped;
+    };
+    const moveMap = (id: string, placement: MapPlacement) => {
+        editAction(() => {
+            const next = placeMap(pack, id, placement);
+            if (next !== pack) commit({ ...document, pack: next });
+        });
     };
     const startTransfer = (destinationId: string) => {
         if (!choosingDestination) return;
@@ -602,7 +584,7 @@ export default function PackEditor({
     };
     const deleteMap = () => {
         if (
-            pack.maps.length <= 1 ||
+            map.id === pack.maps[0].id ||
             !window.confirm(`Delete ${map.name} and links pointing to it?`)
         )
             return;
@@ -615,7 +597,17 @@ export default function PackEditor({
                         marker.kind !== 'link' || marker.targetMapId !== map.id,
                 ),
             }));
-        commit({ ...document, pack: { ...pack, maps } });
+        commit({
+            ...document,
+            pack: {
+                ...pack,
+                maps,
+                mapParents: parentsAfterDeletion(pack, map.id),
+                ...(pack.mapOrder && {
+                    mapOrder: pack.mapOrder.filter((id) => id !== map.id),
+                }),
+            },
+        });
         setMapId(maps[0].id);
         setSelectedId(undefined);
     };
@@ -757,6 +749,7 @@ export default function PackEditor({
                         inert={Boolean(transfer)}
                     >
                         <ResizableCatalogue
+                            packId={pack.id}
                             maps={
                                 <>
                                     <div className={styles.sectionHeading}>
@@ -775,39 +768,12 @@ export default function PackEditor({
                                             <Icon name="plus" />
                                         </button>
                                     </div>
-                                    <div
-                                        className={`${styles.list} ${styles.scroll}`}
-                                        role="navigation"
-                                        aria-label="Maps"
-                                        ref={mapListRef}
-                                    >
-                                        {pack.maps.map((entry) => (
-                                            <button
-                                                type="button"
-                                                key={entry.id}
-                                                ref={
-                                                    entry.id === map.id
-                                                        ? activeMapRef
-                                                        : undefined
-                                                }
-                                                aria-label={`Edit ${entry.name}`}
-                                                aria-pressed={
-                                                    entry.id === map.id
-                                                }
-                                                onClick={() => {
-                                                    setMapId(entry.id);
-                                                    setSelectedId(undefined);
-                                                    setPlacement(undefined);
-                                                }}
-                                            >
-                                                <Icon name="map" /> {entry.name}
-                                                <small>
-                                                    {entry.markers.length}{' '}
-                                                    checks / links
-                                                </small>
-                                            </button>
-                                        ))}
-                                    </div>
+                                    <MapHierarchyList
+                                        pack={pack}
+                                        selectedId={map.id}
+                                        onSelect={openMap}
+                                        onMove={moveMap}
+                                    />
                                 </>
                             }
                         >
@@ -1271,6 +1237,46 @@ export default function PackEditor({
                                         }
                                     />
                                 </label>
+                                {map.id !== pack.maps[0].id && (
+                                    <label>
+                                        Parent map
+                                        <select
+                                            aria-label="Parent map"
+                                            value={
+                                                Object.hasOwn(parents, map.id)
+                                                    ? parents[map.id]
+                                                    : ''
+                                            }
+                                            onChange={(event) =>
+                                                moveMap(map.id, {
+                                                    type: 'inside',
+                                                    parent:
+                                                        event.target.value ||
+                                                        undefined,
+                                                })
+                                            }
+                                        >
+                                            <option value="">Unassigned</option>
+                                            {pack.maps
+                                                .filter((parent) =>
+                                                    canSetMapParent(
+                                                        pack.maps,
+                                                        parents,
+                                                        map.id,
+                                                        parent.id,
+                                                    ),
+                                                )
+                                                .map((parent) => (
+                                                    <option
+                                                        key={parent.id}
+                                                        value={parent.id}
+                                                    >
+                                                        {parent.name}
+                                                    </option>
+                                                ))}
+                                        </select>
+                                    </label>
+                                )}
                                 <label className={styles.fileLabel}>
                                     <Icon name="image" /> Replace map image
                                     <input
@@ -1301,7 +1307,7 @@ export default function PackEditor({
                                 <button
                                     type="button"
                                     className={styles.danger}
-                                    disabled={pack.maps.length <= 1}
+                                    disabled={map.id === pack.maps[0].id}
                                     onClick={deleteMap}
                                 >
                                     <Icon name="trash" /> Delete map

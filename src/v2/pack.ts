@@ -3,6 +3,11 @@ import {
     validLocationRule,
     type LocationRule,
 } from './locationTracking';
+import {
+    canSetMapParent,
+    inferMapParents,
+    type MapParents,
+} from './mapHierarchy';
 
 export interface CheckMarker {
     id: string;
@@ -44,6 +49,8 @@ export interface MapPack {
     id: string;
     name: string;
     maps: PackMap[];
+    mapParents?: MapParents;
+    mapOrder?: string[];
     checkEras?: Record<string, CheckEra>;
 }
 
@@ -248,6 +255,34 @@ export function parsePack(input: unknown): MapPack {
                 );
         }
     const checkEras = input.checkEras;
+    const mapOrder = input.mapOrder;
+    if (mapOrder !== undefined) {
+        const mapIds = new Set(maps.map(({ id }) => id));
+        assert(
+            strings(mapOrder) &&
+                mapOrder.length <= maps.length &&
+                new Set(mapOrder).size === mapOrder.length &&
+                mapOrder.every((id) => mapIds.has(id)),
+            'Invalid map order.',
+        );
+    }
+    let mapParents: MapParents | undefined;
+    if (input.mapParents !== undefined) {
+        assert(record(input.mapParents), 'Invalid map hierarchy.');
+        const entries = Object.entries(input.mapParents).map(([id, parent]) => {
+            assert(identifier(id) && identifier(parent), 'Invalid map parent.');
+            return [id, parent] as const;
+        });
+        mapParents = Object.fromEntries(entries);
+        for (const [id, parent] of entries)
+            assert(
+                canSetMapParent(maps, mapParents, id, parent),
+                'Invalid or circular map hierarchy.',
+            );
+    } else {
+        const inferred = inferMapParents(maps);
+        if (Object.keys(inferred).length) mapParents = inferred;
+    }
     const eras: [string, CheckEra][] = [];
     if (checkEras !== undefined) {
         assert(record(checkEras), 'Invalid check timeline annotations.');
@@ -264,6 +299,8 @@ export function parsePack(input: unknown): MapPack {
         id: input.id,
         name: input.name,
         maps,
+        ...(mapParents ? { mapParents } : {}),
+        ...(mapOrder ? { mapOrder } : {}),
         ...(eras.length ? { checkEras: Object.fromEntries(eras) } : {}),
     };
 }

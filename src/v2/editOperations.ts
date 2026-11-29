@@ -1,4 +1,5 @@
-import type { CheckMarker, MapLink, MapMarker, MapPack, PackMap } from './pack';
+import { mapParents, mapsByParent } from './mapHierarchy';
+import type { CheckMarker, MapMarker, MapPack, PackMap } from './pack';
 
 export function markerSelectionBounds(map: PackMap, ids: ReadonlySet<string>) {
     const group = map.markers.filter((marker) => ids.has(marker.id));
@@ -247,7 +248,6 @@ export function expandGroupToMap(
     const childLink: MapMarker = {
         id: remaining.length ? makeId() : source.id,
         kind: 'link',
-        navigation: 'child',
         label: remaining.length
             ? (options?.name ?? `${source.label} (selection)`)
             : source.label,
@@ -260,6 +260,7 @@ export function expandGroupToMap(
         mapId: id,
         pack: {
             ...pack,
+            mapParents: { ...mapParents(pack), [id]: parentId },
             maps: [
                 ...pack.maps.map((map) =>
                     map.id === parentId
@@ -288,28 +289,17 @@ export function expandGroupToMap(
     };
 }
 
-export function mapCheckIds(
-    pack: MapPack,
-    mapId: string,
-    includeGameChild?: (marker: MapLink) => boolean,
-): string[] {
-    const visited = new Set<string>();
+export function mapCheckIds(pack: MapPack, mapId: string): string[] {
+    const byId = new Map(pack.maps.map((map) => [map.id, map]));
+    const children = mapsByParent(pack.maps, mapParents(pack));
     const checks = new Set<string>();
-    const visit = (id: string) => {
-        if (visited.has(id)) return;
-        visited.add(id);
-        for (const marker of pack.maps.find((map) => map.id === id)?.markers ??
-            []) {
-            if (marker.kind === 'checks') {
+    const visit = (map: PackMap) => {
+        for (const marker of map.markers)
+            if (marker.kind === 'checks')
                 for (const check of marker.checkIds) checks.add(check);
-            } else if (
-                marker.navigation === 'child' &&
-                marker.targetMapId &&
-                (!marker.exitId || includeGameChild?.(marker))
-            )
-                visit(marker.targetMapId);
-        }
+        for (const child of children.get(map.id) ?? []) visit(child);
     };
-    visit(mapId);
+    const map = byId.get(mapId);
+    if (map) visit(map);
     return [...checks];
 }

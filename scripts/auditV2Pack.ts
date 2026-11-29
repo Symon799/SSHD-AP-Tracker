@@ -259,9 +259,14 @@ const text = [
                 'Confirm whether there is a stable discriminator from the rest of The Sky.',
             ],
             [
-                'Knight Academy F1 and F2',
+                'Knight Academy (combined floors)',
                 '`F001r`, especially room 0',
-                'Confirm the per-room rules; do not assign the shared room to a single floor without evidence.',
+                'Verify exterior-to-interior transitions on both floors and confirm that the shared room opens the combined map.',
+            ],
+            [
+                'Earth Temple and Fire Sanctuary boss and reward maps',
+                '`B200`, `B210`, `B201`, `B201_1`',
+                'Verify each transition from the main dungeon to the boss and reward room, then the return.',
             ],
             [
                 'Ancient Cistern 1F and B1',
@@ -269,7 +274,7 @@ const text = [
                 'Verify room 4 in game and record any other unresolved basement room or shared stairway.',
             ],
             [
-                'Fire Sanctuary F1 and B1',
+                'Fire Sanctuary 1F and B1',
                 '`D201`, `D201_1`',
                 'Confirm room 9 and record any other basement rooms.',
             ],
@@ -279,7 +284,7 @@ const text = [
                 'Confirm assigned rooms and record B3 and escape rooms separately.',
             ],
             [
-                'Volcano Summit / Bokoblin Base Summit',
+                'Volcano Caves / Bokoblin Base Summit',
                 '`F201_1` room 0, layer 4; `F201_2`',
                 'Verify the switch before and after the layer transition.',
             ],

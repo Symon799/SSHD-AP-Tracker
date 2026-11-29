@@ -219,8 +219,8 @@ describe('V2 editing operations', () => {
             kind: 'link',
             label: 'Selected woods',
             targetMapId: result.mapId,
-            navigation: 'child',
         });
+        expect(result.pack.mapParents?.[result.mapId]).toBe('root');
         expect(mapCheckIds(result.pack, result.mapId)).toEqual(['a', 'b']);
         expect(result.pack.maps[1].markers).toHaveLength(2);
         expect(result.pack.maps[1].markers[1]).toMatchObject({
@@ -285,7 +285,7 @@ describe('V2 editing operations', () => {
             extractChecks(map, 'first', ['alien'], names, idFactory()),
         ).toThrow('belonging');
     });
-    it('does not count a fixed child destination once its link is associated with a game exit', () => {
+    it('keeps an authored parent relationship when a navigation link is associated with a game exit', () => {
         const result = expandGroupToMap(
             fixture(),
             'root',
@@ -296,7 +296,14 @@ describe('V2 editing operations', () => {
         const link = parent.markers[0];
         if (link.kind !== 'link') throw new Error('Expected child link');
         parent.markers[0] = { ...link, exitId: 'shuffled-door' };
-        expect(mapCheckIds(result.pack, 'root')).toEqual(['c']);
+        expect(mapCheckIds(result.pack, 'root')).toEqual([
+            'c',
+            'a',
+            'b',
+            'patch',
+            'blade1',
+            'blade2',
+        ]);
         expect(mapCheckIds(result.pack, result.mapId)).toEqual([
             'a',
             'b',
@@ -313,8 +320,8 @@ describe('V2 editing operations', () => {
             kind: 'link',
             id: 'first',
             targetMapId: result.mapId,
-            navigation: 'child',
         });
+        expect(result.pack.mapParents?.[result.mapId]).toBe('root');
         const child = result.pack.maps[1];
         expect(child.name).toBe('Forest');
         expect(child.markers[0]).toMatchObject({

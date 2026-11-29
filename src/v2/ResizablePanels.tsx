@@ -173,28 +173,31 @@ export function ResizableWorkspace({
 }
 
 export function ResizableCatalogue({
+    packId,
     maps,
     children,
 }: {
+    packId: string;
     maps: ReactNode;
     children: ReactNode;
 }) {
     const ref = useRef<HTMLDivElement>(null);
     const { measuredHeight } = useElementSize(ref);
     const mapsRef = useRef<HTMLElement>(null);
-    const initialized = useRef(
-        storedNumber('sshd-v2:editor:map-list-height', 0) > 0,
-    );
-    const [height, setHeight] = usePanelSize(
+    const [manualHeight, setManualHeight] = usePanelSize(
         'sshd-v2:editor:map-list-height',
-        370,
+        0,
     );
+    const [automaticHeight, setAutomaticHeight] = useState(370);
     useLayoutEffect(() => {
-        if (initialized.current) return;
+        if (manualHeight) return;
         const panel = mapsRef.current;
         const list = panel?.querySelector<HTMLElement>('[aria-label="Maps"]');
         const buttons = list
-            ? Array.from(list.querySelectorAll('button')).slice(0, 6)
+            ? Array.from(list.querySelectorAll('[data-map-tree-row]')).slice(
+                  0,
+                  6,
+              )
             : [];
         const last = buttons.at(-1);
         if (!panel || !list || !last) return;
@@ -203,7 +206,7 @@ export function ResizableCatalogue({
         const spareRows =
             (6 - buttons.length) *
             (row.height + (parseFloat(style.rowGap) || 0));
-        setHeight(
+        setAutomaticHeight(
             Math.ceil(
                 row.bottom -
                     panel.getBoundingClientRect().top +
@@ -212,10 +215,9 @@ export function ResizableCatalogue({
                     spareRows,
             ),
         );
-        initialized.current = true;
-    }, [setHeight]);
+    }, [packId, manualHeight]);
     const max = Math.max(80, (measuredHeight || 600) - 160);
-    const size = Math.max(80, Math.min(max, height));
+    const size = Math.max(80, Math.min(max, manualHeight || automaticHeight));
     return (
         <div className={styles.catalogueStack} ref={ref}>
             <section
@@ -231,7 +233,7 @@ export function ResizableCatalogue({
                 value={size}
                 min={80}
                 max={max}
-                change={setHeight}
+                change={setManualHeight}
             />
             <section className={styles.cataloguePane}>{children}</section>
         </div>

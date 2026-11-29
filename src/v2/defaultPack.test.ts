@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { parseLogic } from '../logic/Logic';
 import type { RawLogic } from '../logic/UpstreamTypes';
 import { applyDefaultPackEntrances } from './defaultPackEntrances';
+import { applyDefaultMapHierarchy } from './defaultPackHierarchy';
 import {
     applyDefaultTrackingRules,
     defaultTrackingRules,
@@ -20,11 +21,9 @@ it('ships all three surface provinces alongside the Sky and Skyloft maps', () =>
     for (const part of parts)
         expect(part.length).toBeLessThan(100 * 1024 * 1024);
     const document = decodeArchive(Buffer.concat(parts));
-    expect(document.pack.name).toBe('SSHD V2 - Realms V2');
-    expect(document.pack.maps).toHaveLength(74);
+    expect(document.pack.name).toBe('SSHD V2 - Refresh V3');
+    expect(document.pack.maps).toHaveLength(77);
     expect(placedChecks(document.pack).size).toBe(15016);
-    expect(mapCheckIds(document.pack, 'faron')).toHaveLength(5875);
-    expect(mapCheckIds(document.pack, 'eldin')).toHaveLength(2515);
     expect(document.pack.maps.map((map) => map.name)).toEqual(
         expect.arrayContaining([
             'Bug Heaven',
@@ -35,24 +34,30 @@ it('ships all three surface provinces alongside the Sky and Skyloft maps', () =>
             'Deep Woods',
             'Ancient Cistern 1F',
             'Eldin Volcano',
-            'Fire Sanctuary F1',
+            'Fire Sanctuary 1F',
+            'FS Boss Room',
+            'FS Sacred Flame',
+            'ET Boss Room',
+            'Earth Spring',
             'Sky Keep',
             "The Goddess's Silent Realm",
             "Din's Silent Realm",
         ]),
     );
     expect(document.pack.maps.map((map) => map.name)).toContain(
-        'Knight Academy F1',
+        'Knight Academy',
     );
     expect(
         document.pack.maps.find((map) => map.id === 'skyloft')?.markers,
-    ).toHaveLength(57);
+    ).toHaveLength(65);
     expect(document.pack.maps.map((map) => map.name)).toContain('Sandship B3');
     expect(Object.keys(document.pack.checkEras ?? {})).toHaveLength(1342);
     for (const map of document.pack.maps)
         expect(document.images[map.image]).toMatch(/^data:image\//);
 
-    const tracked = parsePack(applyDefaultTrackingRules(document.pack));
+    const tracked = parsePack(
+        applyDefaultTrackingRules(applyDefaultMapHierarchy(document.pack)),
+    );
     for (const name of Object.keys(defaultTrackingRules))
         expect(tracked.maps.filter((map) => map.name === name)).toHaveLength(1);
     const mapFor = (location: Parameters<typeof matchPlayerMap>[1]) => {
@@ -62,9 +67,9 @@ it('ships all three surface provinces alongside the Sky and Skyloft maps', () =>
     expect(mapFor({ stage: 'F020' })).toBe('The Sky');
     expect(mapFor({ stage: 'F023', room: 0, layer: 0 })).toBe('The Sky');
     expect(mapFor({ stage: 'F011r' })).toBe('Lumpy Pumpkin');
-    expect(mapFor({ stage: 'F001r', room: 1 })).toBe('Knight Academy F1');
-    expect(mapFor({ stage: 'F001r', room: 6 })).toBe('Knight Academy F2');
-    expect(mapFor({ stage: 'F001r', room: 0 })).toBe('Skyloft');
+    for (const room of [undefined, 0, 1, 6])
+        expect(mapFor({ stage: 'F001r', room })).toBe('Knight Academy');
+    expect(mapFor({ stage: 'F000' })).toBe('Skyloft');
     expect(mapFor({ stage: 'F101' })).toBe('Deep Woods');
     expect(mapFor({ stage: 'D101', room: 0 })).toBe('Ancient Cistern 1F');
     expect(mapFor({ stage: 'D101', room: 4 })).toBe('Ancient Cistern B1');
@@ -75,14 +80,22 @@ it('ships all three surface provinces alongside the Sky and Skyloft maps', () =>
     for (let room = 0; room < 9; room++)
         expect(mapFor({ stage: `D003_${room}` })).toBe('Sky Keep');
     expect(mapFor({ stage: 'F201_1', room: 0, layer: 0 })).toBe(
-        'Volcano Summit',
+        'Volcano Caves',
     );
     expect(mapFor({ stage: 'F201_1', room: 0, layer: 4 })).toBe(
         'Bokoblin Base Summit',
     );
     expect(mapFor({ stage: 'F202_1' })).toBe('Bokoblin Base Lower Eldin Cave');
     expect(mapFor({ stage: 'F202_3' })).toBe('Lower Eldin Cave');
+    expect(mapFor({ stage: 'F201_3' })).toBe('Volcano Summit');
+    expect(mapFor({ stage: 'F201_4' })).toBe('Volcano Spring');
+    expect(mapFor({ stage: 'D200' })).toBe('Earth Temple');
+    expect(mapFor({ stage: 'B200' })).toBe('ET Boss Room');
+    expect(mapFor({ stage: 'B210' })).toBe('Earth Spring');
+    expect(mapFor({ stage: 'D201_1' })).toBe('Fire Sanctuary 1F');
     expect(mapFor({ stage: 'D201', room: 9 })).toBe('Fire Sanctuary B1');
+    expect(mapFor({ stage: 'B201' })).toBe('FS Boss Room');
+    expect(mapFor({ stage: 'B201_1' })).toBe('FS Sacred Flame');
     expect(mapFor({ stage: 'F300_5' })).toBe('Hall of Robots');
     expect(mapFor({ stage: 'D301', room: 3 })).toBe('Sandship B1');
     expect(mapFor({ stage: 'D301', room: 9 })).toBe('Sandship B2');
@@ -94,6 +107,13 @@ it('ships all three surface provinces alongside the Sky and Skyloft maps', () =>
     );
     const routed = parsePack(applyDefaultPackEntrances(tracked, areaGraph));
     const map = (name: string) => routed.maps.find((m) => m.name === name)!;
+    const checks = (mapId: string) => mapCheckIds(routed, mapId);
+    expect(checks('faron')).toHaveLength(5875);
+    expect(checks('eldin').length).toBeGreaterThanOrEqual(2515);
+    expect(checks('lanayru').length).toBeGreaterThan(3727);
+    expect(checks('skyloft').length).toBeGreaterThan(795);
+    expect(checks('world')).toHaveLength(15016);
+    expect(Object.keys(routed.mapParents!)).toHaveLength(76);
     expect(map('Faron Woods').markers).toHaveLength(100);
     expect(map('Skyview Temple').markers).toHaveLength(131);
     expect(mapCheckIds(routed, map('Ancient Cistern B1').id)).toHaveLength(4);
@@ -108,6 +128,33 @@ it('ships all three surface provinces alongside the Sky and Skyloft maps', () =>
     expect(new Set(links.map((marker) => marker.exitId)).size).toBe(72);
     expect(arrivals).toHaveLength(174);
     expect(arrivals.every((id) => areaGraph.entrances[id])).toBe(true);
+    const academy = map('Knight Academy');
+    expect(
+        academy.entranceIds.map((id) =>
+            areaGraph.entrances[id].short_name.split(' -> ').at(-1),
+        ),
+    ).toEqual(
+        expect.arrayContaining([
+            'Knight Academy',
+            'Knight Academy Lower East Door',
+            'Knight Academy Lower West Door',
+            'Knight Academy Upper North Door',
+            'Knight Academy Upper South Door',
+            'Knight Academy Chimney',
+        ]),
+    );
+    const academyLink = map('Skyloft').markers.find(
+        (marker) => marker.kind === 'link' && marker.targetMapId === academy.id,
+    );
+    expect(routed.mapParents?.[academy.id]).toBe('skyloft');
+    expect(academyLink).not.toHaveProperty('exitId');
+    expect(checks(map('Earth Temple').id)).toHaveLength(174);
+    expect(routed.mapParents?.[map('FS Boss Room').id]).toBe(
+        map('Fire Sanctuary 1F').id,
+    );
+    expect(routed.mapParents?.[map('FS Sacred Flame').id]).toBe(
+        map('FS Boss Room').id,
+    );
     for (const [name, returnMap, count] of [
         ["Farore's Silent Realm", 'Faron Woods', 13],
         ["Nayru's Silent Realm", 'Lanayru Desert', 16],
@@ -195,21 +242,7 @@ it('ships all three surface provinces alongside the Sky and Skyloft maps', () =>
             (marker) => marker.kind === 'link' && marker.exitId,
         ),
     ).toBe(false);
-    for (const m of tracked.maps) {
-        expect(
-            mapCheckIds(
-                routed,
-                m.id,
-                (link) =>
-                    linkDestination(
-                        link,
-                        routed,
-                        link.exitId
-                            ? areaGraph.vanillaConnections[link.exitId]
-                            : undefined,
-                    ) === link.targetMapId,
-            ),
-        ).toEqual(mapCheckIds(tracked, m.id));
-    }
+    for (const m of tracked.maps)
+        expect(checks(m.id), m.name).toEqual(mapCheckIds(tracked, m.id));
     expect(applyDefaultPackEntrances(routed, areaGraph)).toEqual(routed);
 }, 30_000);

@@ -46,7 +46,7 @@ test('V2 bundled pack preserves local edits and becomes the base for New pack', 
     await page.goto('/v2/editor');
     await expect(
         page.getByRole('button', {
-            name: 'Edit Knight Academy F1',
+            name: 'Edit Knight Academy',
             exact: true,
         }),
     ).toBeVisible({ timeout: 30_000 });
@@ -110,7 +110,9 @@ test('V2 bundled pack preserves local edits and becomes the base for New pack', 
     await expect(
         page.getByRole('button', { name: 'Edit Skyloft', exact: true }),
     ).toBeVisible();
-    await expect(page.locator('[aria-label="Maps"] > button')).toHaveCount(74);
+    await expect(
+        page.locator('[aria-label="Maps"] [data-map-tree-row]'),
+    ).toHaveCount(77);
     for (const name of [
         'Bug Heaven',
         'Lumpy Pumpkin',
@@ -118,7 +120,11 @@ test('V2 bundled pack preserves local edits and becomes the base for New pack', 
         'LMF Boss Room',
         'Hall of Robots',
         'Deep Woods',
-        'Fire Sanctuary F1',
+        'Fire Sanctuary 1F',
+        'FS Boss Room',
+        'FS Sacred Flame',
+        'ET Boss Room',
+        'Earth Spring',
         'Sky Keep',
         "The Goddess's Silent Realm",
         "Din's Silent Realm",
@@ -2228,7 +2234,9 @@ test('V2 editor extracts members, merges by drag with undo and redo, expands reg
         .click();
 
     const create = page.getByRole('dialog', { name: 'Create sub-map' });
-    await expect(page.locator('[aria-label="Maps"] > button')).toHaveCount(5);
+    await expect(
+        page.locator('[aria-label="Maps"] [data-map-tree-row]'),
+    ).toHaveCount(5);
     await create.getByLabel('New map name').fill('Faron Woods');
     await create
         .getByLabel('New map image')
@@ -2255,7 +2263,9 @@ test('V2 editor extracts members, merges by drag with undo and redo, expands reg
         ),
     ).toBeLessThanOrEqual(1);
 
-    await expect(page.locator('[aria-label="Maps"] > button')).toHaveCount(6);
+    await expect(
+        page.locator('[aria-label="Maps"] [data-map-tree-row]'),
+    ).toHaveCount(6);
     await page
         .getByLabel('Map name', { exact: true })
         .fill('Faron Woods Detail');
@@ -2403,7 +2413,9 @@ test('V2 editor extracts one selected group and creates a sub-map from only sele
     await expect(page.getByLabel('Map name', { exact: true })).toHaveValue(
         'Selected chests',
     );
-    await expect(page.locator('[aria-label="Maps"] > button')).toHaveCount(6);
+    await expect(
+        page.locator('[aria-label="Maps"] [data-map-tree-row]'),
+    ).toHaveCount(6);
     await page
         .getByRole('button', { name: 'Edit Faron Province', exact: true })
         .click();
@@ -3548,7 +3560,7 @@ test('V2 editor selects, moves and scales placed markers without merging them', 
     ).toBeVisible();
 });
 
-test('V2 editor link tooltips count unique checks across nested sub-maps', async ({
+test('V2 editor reparents and reorders maps without changing their navigation links', async ({
     page,
 }) => {
     const pack: import('../../src/v2/pack').MapPack =
@@ -3612,11 +3624,11 @@ test('V2 editor link tooltips count unique checks across nested sub-maps', async
             {
                 id: 'cycle',
                 kind: 'link',
-                label: 'Cycle',
+                label: 'Return to Skyview',
                 x: 200,
                 y: 100,
                 targetMapId: 'skyview',
-                navigation: 'child',
+                navigation: 'back',
             },
         ],
     });
@@ -3643,6 +3655,105 @@ test('V2 editor link tooltips count unique checks across nested sub-maps', async
         'title',
         'Passage - 1 check',
     );
+
+    const editMap = (name: string) =>
+        page.getByRole('button', { name: `Edit ${name}`, exact: true });
+    const row = (id: string) => page.locator(`[data-map-tree-row="${id}"]`);
+    const nestedMap = editMap('Nested Map');
+    const earthMap = editMap('Earth Temple Map');
+    const skyviewMap = editMap('Skyview Map');
+    await expect(row('nested-map')).toHaveAttribute(
+        'data-parent-map-id',
+        'skyview',
+    );
+    await expect(nestedMap).toHaveAttribute(
+        'title',
+        '2 markers · 1 234 checks total',
+    );
+    await expect(skyviewMap).toHaveAttribute(
+        'title',
+        '4 markers · 1 234 checks total',
+    );
+    await expect(earthMap).toHaveAttribute('title', '1 marker · 1 check total');
+    await page.getByRole('button', { name: 'Collapse Skyview Map' }).click();
+    await expect(nestedMap).toHaveCount(0);
+    await page.getByRole('button', { name: 'Expand Skyview Map' }).click();
+
+    await nestedMap.dragTo(earthMap);
+    await expect(row('nested-map')).toHaveAttribute(
+        'data-parent-map-id',
+        'earth',
+    );
+    await expect(marker(page, 'Nested')).toHaveAttribute(
+        'title',
+        'Nested - 1 234 checks',
+    );
+    await expect(skyviewMap).toHaveAttribute(
+        'title',
+        '4 markers · 2 checks total',
+    );
+    await expect(earthMap).toHaveAttribute(
+        'title',
+        '1 marker · 1 235 checks total',
+    );
+    await editMap('Door Map').click();
+    await expect(door).toHaveAttribute('title', 'Dungeon Door - 2 checks');
+    await editMap('Skyview Map').click();
+    await expect(marker(page, 'Passage')).toHaveAttribute(
+        'title',
+        'Passage - 1 235 checks',
+    );
+
+    await earthMap.dragTo(nestedMap);
+    await expect(row('earth')).not.toHaveAttribute('data-parent-map-id');
+    await nestedMap.click();
+    await page
+        .getByRole('combobox', { name: 'Parent map' })
+        .selectOption('skyview');
+    await expect(row('nested-map')).toHaveAttribute(
+        'data-parent-map-id',
+        'skyview',
+    );
+    await editMap('Door Map').click();
+    await expect(door).toHaveAttribute('title', 'Dungeon Door - 1 234 checks');
+    await expect(
+        page.getByRole('status').filter({ hasText: 'Saved locally' }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(row('nested-map')).toHaveAttribute(
+        'data-parent-map-id',
+        'skyview',
+    );
+    await expect(door).toHaveAttribute('title', 'Dungeon Door - 1 234 checks');
+
+    const order = () =>
+        page
+            .locator('[aria-label="Maps"] [data-map-tree-row]')
+            .evaluateAll((rows) =>
+                rows.map((element) =>
+                    element.getAttribute('data-map-tree-row'),
+                ),
+            );
+    await earthMap.dragTo(skyviewMap, { targetPosition: { x: 25, y: 3 } });
+    await expect
+        .poll(order)
+        .toEqual(['root', 'earth', 'skyview', 'nested-map']);
+    await earthMap.dragTo(skyviewMap, { targetPosition: { x: 25, y: 21 } });
+    await expect
+        .poll(order)
+        .toEqual(['root', 'skyview', 'nested-map', 'earth']);
+    await skyviewMap.dragTo(earthMap, { targetPosition: { x: 25, y: 21 } });
+    await expect
+        .poll(order)
+        .toEqual(['root', 'earth', 'skyview', 'nested-map']);
+    await expect(door).toHaveAttribute('title', 'Dungeon Door - 1 234 checks');
+    await expect(
+        page.getByRole('status').filter({ hasText: 'Saved locally' }),
+    ).toBeVisible();
+    await page.reload();
+    await expect
+        .poll(order)
+        .toEqual(['root', 'earth', 'skyview', 'nested-map']);
 });
 
 test('V2 catalogue selects and places all matches above 1000 and round-trips the full catalogue', async ({
@@ -3886,7 +3997,9 @@ test('V2 editor drags a member out of a group and rejects invalid imports withou
     await expect(page.getByLabel('Pack name', { exact: true })).toHaveValue(
         'Fresh V1 pack',
     );
-    await expect(page.locator('[aria-label="Maps"] > button')).toHaveCount(5);
+    await expect(
+        page.locator('[aria-label="Maps"] [data-map-tree-row]'),
+    ).toHaveCount(5);
     await expect(
         page.getByRole('button', { name: 'Load V1 layout', exact: true }),
     ).toHaveCount(0);

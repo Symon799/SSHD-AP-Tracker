@@ -48,8 +48,8 @@ const pairs = [
         'Ancient Cistern -> Floria Waterfall',
     ],
     [
-        'Volcano Summit in front of Temple',
-        'Fire Sanctuary F1',
+        'Volcano Summit',
+        'Fire Sanctuary 1F',
         'Inside the Volcano -> Fire Sanctuary',
         'Fire Sanctuary -> Inside the Volcano',
     ],
@@ -61,7 +61,7 @@ const pairs = [
     ],
     [
         'Sealed Temple',
-        "Hylia's Realm",
+        'Temple of Hylia',
         'Sealed Temple -> Gate of Time',
         'Gate of Time -> Sealed Temple',
     ],
@@ -163,13 +163,13 @@ const pairs = [
     ],
     [
         'Eldin Volcano',
-        'Volcano Summit',
+        'Volcano Caves',
         'Eldin Volcano -> Volcano Summit',
         'Volcano Summit -> Eldin Volcano',
     ],
     [
-        'Volcano Summit',
-        'Volcano Summit Waterfall',
+        'Volcano Caves',
+        'Volcano Spring',
         'Volcano Summit -> Volcano Summit Waterfall',
         'Volcano Summit Waterfall -> Volcano Summit',
     ],
@@ -198,7 +198,7 @@ const pairs = [
         'Lanayru Sand Sea -> Shipyard',
     ],
     [
-        'Pirate Stronghold Exterior',
+        'Pirate Stronghold',
         'Lanayru Sand Sea',
         'Pirate Stronghold -> Lanayru Sand Sea',
         'Lanayru Sand Sea -> Pirate Stronghold',
@@ -222,11 +222,7 @@ const directions: Direction[] = [
         "Nayru's Silent Realm -> Lanayru Desert",
     ],
     ['Faron Woods', 'Lake Floria', 'Faron Woods -> Lake Floria'],
-    [
-        'Volcano Summit in front of Temple',
-        'Volcano Summit',
-        'Inside the Volcano -> Volcano Summit',
-    ],
+    ['Volcano Summit', 'Volcano Caves', 'Inside the Volcano -> Volcano Summit'],
     [
         'Hall of Robots',
         'Temple of Time',
@@ -247,12 +243,10 @@ const arrivals: Record<string, readonly string[]> = {
         'Skyloft Village',
         'Skyloft Past Waterfall Cave',
     ],
-    'Knight Academy F1': [
+    'Knight Academy': [
         'Knight Academy',
         'Knight Academy Lower East Door',
         'Knight Academy Lower West Door',
-    ],
-    'Knight Academy F2': [
         'Knight Academy Chimney',
         'Knight Academy Upper North Door',
         'Knight Academy Upper South Door',
@@ -272,7 +266,7 @@ const arrivals: Record<string, readonly string[]> = {
     ],
     'Sealed Temple': ['Sealed Temple'],
     'Behind the Temple': ['Behind the Temple', 'Behind the Temple Statue'],
-    "Hylia's Realm": ['Gate of Time'],
+    'Temple of Hylia': ['Gate of Time'],
     'Faron Woods': [
         'Faron Woods',
         'Faron Woods Top of Great Tree',
@@ -302,14 +296,11 @@ const arrivals: Record<string, readonly string[]> = {
     ],
     'Mogma Turf': ['Mogma Turf Dive', 'Mogma Turf Second Vent'],
     'Thrill Digger Cave': ['Thrill Digger'],
-    'Volcano Summit': ['Volcano Summit'],
-    'Volcano Summit Waterfall': ['Volcano Summit Waterfall'],
-    'Volcano Summit in front of Temple': [
-        'Inside the Volcano',
-        'Inside the Volcano Statue',
-    ],
+    'Volcano Caves': ['Volcano Summit'],
+    'Volcano Spring': ['Volcano Summit Waterfall'],
+    'Volcano Summit': ['Inside the Volcano', 'Inside the Volcano Statue'],
     'Earth Temple': ['Earth Temple'],
-    'Fire Sanctuary F1': ['Fire Sanctuary', 'Inside the Fire Sanctuary Statue'],
+    'Fire Sanctuary 1F': ['Fire Sanctuary', 'Inside the Fire Sanctuary Statue'],
     'Lanayru Desert': [
         'Lanayru Desert',
         'Desert Entrance Statue',

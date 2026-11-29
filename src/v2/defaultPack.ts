@@ -1,5 +1,6 @@
+import { applyDefaultMapHierarchy } from './defaultPackHierarchy';
 import { applyDefaultTrackingRules } from './defaultPackTracking';
-import type { MapDocument } from './pack';
+import { parsePack, type MapDocument } from './pack';
 import { decodeArchive } from './packIO';
 import { checkArchiveSize } from './packLimits';
 
@@ -26,5 +27,10 @@ export async function loadDefaultDocument(): Promise<MapDocument> {
         offset += chunk.length;
     }
     const document = decodeArchive(archive);
-    return { ...document, pack: applyDefaultTrackingRules(document.pack) };
+    return {
+        ...document,
+        pack: parsePack(
+            applyDefaultTrackingRules(applyDefaultMapHierarchy(document.pack)),
+        ),
+    };
 }
