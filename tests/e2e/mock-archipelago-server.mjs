@@ -91,7 +91,7 @@ webSocketServer.on('connection', (socket) => {
     let itemsSent = false;
     let telemetrySequence = 0;
     let rustLocation;
-    const rustKey = `sshd_rs_${roomInfo.seed_name}_1_tracker_location`;
+    const rustKey = `sshd_rs_${roomInfo.seed_name}_Rust Player_tracker_location`;
     const notifyKeys = new Set();
     send(socket, roomInfo);
 
@@ -120,7 +120,10 @@ webSocketServer.on('connection', (socket) => {
                         {
                             team: 0,
                             slot: 1,
-                            alias: packet.name,
+                            alias:
+                                packet.name === 'Rust Player'
+                                    ? 'Renamed Rust Player'
+                                    : packet.name,
                             name: packet.name,
                         },
                         {

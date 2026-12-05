@@ -680,13 +680,16 @@ test('V2 follows Rust DataStorage on login and notifications without position su
     ).toBeVisible();
     await expect(follow).toHaveAttribute('aria-pressed', 'false');
     await follow.click();
-    expect(
-        packets.some(
-            (p) =>
-                p.cmd === 'Get' &&
-                p.keys?.includes('sshd_rs_SSHD-E2E-SEED_1_tracker_location'),
-        ),
-    ).toBe(true);
+    for (const cmd of ['Get', 'SetNotify'])
+        expect(
+            packets.some(
+                (p) =>
+                    p.cmd === cmd &&
+                    p.keys?.includes(
+                        'sshd_rs_SSHD-E2E-SEED_Rust Player_tracker_location',
+                    ),
+            ),
+        ).toBe(true);
     expect(
         packets.some((p) =>
             p.keys?.some((key) => key.endsWith('_tracker_position')),

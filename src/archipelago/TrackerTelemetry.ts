@@ -13,6 +13,7 @@ export interface TelemetrySession {
     seed: string;
     team: number;
     slot: number;
+    slotName: string;
 }
 export interface TelemetrySnapshot {
     session?: TelemetrySession;
@@ -32,8 +33,8 @@ const id = (value: unknown): value is string =>
 export const validStage = (value: unknown): value is string =>
     typeof value === 'string' && /^[A-Za-z0-9_-]{1,32}$/.test(value);
 
-export const rustLocationKey = (seed: string, slot: number) =>
-    `sshd_rs_${seed}_${slot}_tracker_location`;
+export const rustLocationKey = (seed: string, slotName: string) =>
+    `sshd_rs_${seed}_${slotName}_tracker_location`;
 
 export function parseRustLocation(value: unknown): PlayerLocation | undefined {
     if (
@@ -150,7 +151,7 @@ export class TrackerTelemetryStore {
     }
     receiveRustLocation(key: string, value: unknown) {
         const session = this.snapshot.session;
-        if (!session || key !== rustLocationKey(session.seed, session.slot))
+        if (!session || key !== rustLocationKey(session.seed, session.slotName))
             return;
         if (value === null) {
             if (this.snapshot.state === 'waiting' && !this.snapshot.location)

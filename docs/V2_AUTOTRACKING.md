@@ -2,16 +2,18 @@
 
 ## Status
 
-The tracker reads the Rust client's announced DataStorage contract:
-`sshd_rs_{RoomInfo.seed_name}_{slot}_tracker_location`. It requests the current
+The tracker reads the Rust client's DataStorage key:
+`sshd_rs_{RoomInfo.seed_name}_{slot_name}_tracker_location`. The slot name is
+the canonical Archipelago player name, not the slot number or display alias.
+It requests the current
 value on login (Get) and subscribes to updates (SetNotify). The object contains
 `stage`, optional `stage_name`, `room`, `layer`, `entrance`. Routing uses the stage
 code, not the human-readable name. Null resets telemetry to waiting without moving
 the visible map. Invalid values and other seed/slot keys are ignored.
 
 This adapter is tested with the simulated server, including login snapshots,
-updates and resets. A real Rust-client session is still needed to validate the
-announced key namespace and payload end to end. X/Y/Z position updates are not
+updates and resets. The key format matches the public Rust source; a real
+Rust-client session is still needed to validate it end to end. X/Y/Z position updates are not
 subscribed. The earlier proposed Bounced adapter below remains supported.
 
 - Follow player is on by default on first use; the saved preference is respected.

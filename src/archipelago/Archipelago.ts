@@ -1288,6 +1288,7 @@ export class APClientManager {
         const telemetryEpoch = ++this.telemetryEpoch;
         this.trackerTelemetry.reset();
         let telemetrySeed = '';
+        let locationKey: string | undefined;
         client.socket.on('roomInfo', (content) => {
             telemetrySeed = content.seed_name;
         });
@@ -1300,12 +1301,20 @@ export class APClientManager {
         client.socket.on('connected', (content) => {
             try {
                 this.connectedData = content;
+                const slotName =
+                    content.players?.find(
+                        (player) =>
+                            player.team === content.team &&
+                            player.slot === content.slot,
+                    )?.name ?? slot;
+                locationKey = rustLocationKey(telemetrySeed, slotName);
                 if (telemetryEpoch === this.telemetryEpoch)
                     this.trackerTelemetry.reset({
                         server,
                         seed: telemetrySeed,
                         team: content.team,
                         slot: content.slot,
+                        slotName,
                     });
                 this.hasDeliveredRequiredDungeonsToTracker = false;
                 this.hasDeliveredCheckedLocationsToTracker = false;
@@ -1341,7 +1350,7 @@ export class APClientManager {
                     progressiveSwordDataStorageKeys(content.team, content.slot);
                 const dataStorageKeys = [
                     this.cubeDataKey,
-                    rustLocationKey(telemetrySeed, content.slot),
+                    locationKey,
                     ...this.gratitudeDataStorageKeys,
                     ...this.progressiveSwordDataStorageKeys,
                 ];
@@ -1524,16 +1533,15 @@ export class APClientManager {
         });
 
         client.socket.on('retrieved', (content) => {
-            if (telemetryEpoch === this.telemetryEpoch && this.connectedData) {
-                const key = rustLocationKey(
-                    telemetrySeed,
-                    this.connectedData.slot,
+            if (
+                telemetryEpoch === this.telemetryEpoch &&
+                locationKey &&
+                Object.hasOwn(content.keys, locationKey)
+            ) {
+                this.trackerTelemetry.receiveRustLocation(
+                    locationKey,
+                    content.keys[locationKey],
                 );
-                if (Object.hasOwn(content.keys, key))
-                    this.trackerTelemetry.receiveRustLocation(
-                        key,
-                        content.keys[key],
-                    );
             }
             this.recordApDataStorageKeys(
                 content.keys as Record<string, unknown>,

@@ -5,7 +5,13 @@ import {
     rustLocationKey,
     TrackerTelemetryStore,
 } from './TrackerTelemetry';
-const session = { server: 'local', seed: 'test', team: 0, slot: 1 };
+const session = {
+    server: 'local',
+    seed: 'test',
+    team: 0,
+    slot: 1,
+    slotName: 'Player One',
+};
 const frame = (sequence = 1) => ({
     version: 1,
     seed: 'test',
@@ -36,14 +42,18 @@ describe('Rust DataStorage location', () => {
     it('accepts only the current seed and slot, clears on null, and suppresses repeated updates', () => {
         const store = new TrackerTelemetryStore();
         store.reset(session);
-        store.receiveRustLocation(rustLocationKey('other', 1), {
+        store.receiveRustLocation(rustLocationKey('other', 'Player One'), {
             stage: 'F200',
         });
-        store.receiveRustLocation(rustLocationKey('test', 2), {
+        store.receiveRustLocation(rustLocationKey('test', 'Player Two'), {
             stage: 'F200',
         });
         expect(store.getSnapshot().location).toBeUndefined();
-        const key = rustLocationKey('test', 1);
+        store.receiveRustLocation('sshd_rs_test_1_tracker_location', {
+            stage: 'F200',
+        });
+        expect(store.getSnapshot().location).toBeUndefined();
+        const key = 'sshd_rs_test_Player One_tracker_location';
         store.receiveRustLocation(key, { stage: 'F100' });
         const snapshot = store.getSnapshot();
         store.receiveRustLocation(key, { stage: 'F100' });
