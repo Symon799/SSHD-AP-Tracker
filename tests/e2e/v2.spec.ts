@@ -703,10 +703,16 @@ test('V2 follows Rust DataStorage on login and notifications without position su
     await expect(
         page.getByRole('region', { name: 'Map: Eldin Province', exact: true }),
     ).toBeVisible();
+    await follow.hover();
+    const tooltip = page.getByRole('tooltip');
+    await expect(tooltip).toContainText('Enter the game with the Rust client');
+    await expect(tooltip).not.toContainText('Right-click');
     await sendTelemetryCommand(page, '!demo-rust-stage F000');
     await expect(
         page.getByRole('region', { name: 'Map: Skyloft', exact: true }),
     ).toBeVisible();
+    await follow.hover();
+    await expect(tooltip).toContainText('Right-click to jump');
     await follow.click();
     await page.reload();
     await expect(follow).toHaveAttribute('aria-pressed', 'false');
@@ -2868,9 +2874,9 @@ test('V2 optional player following handles absent telemetry, real movement, manu
     ).toBeVisible();
     await page.reload();
     await expect(follow).toHaveAttribute('aria-pressed', 'true');
-    await expect(follow).toHaveAttribute(
-        'title',
-        /waiting for client telemetry/,
+    await follow.hover();
+    await expect(page.getByRole('tooltip')).toContainText(
+        'Connect to Archipelago to follow your player',
     );
 });
 

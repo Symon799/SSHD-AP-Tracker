@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
+import Tooltip from '../additionalComponents/Tooltip';
 import {
     useApConnectionStatusString,
+    useIsApConnected,
     useTrackerTelemetry,
 } from '../archipelago/ClientHooks';
 import BasicCounters from '../BasicCounters';
@@ -122,6 +124,18 @@ export default function PackViewer({
     });
     const followed = useRef('');
     const playerMap = matchPlayerMap(pack, telemetry.location);
+    const apConnected = useIsApConnected();
+    let followPlayerHint = "Right-click to jump to the player's map";
+    if (!apConnected) {
+        followPlayerHint = 'Connect to Archipelago to follow your player';
+    } else if (telemetry.state === 'loading') {
+        followPlayerHint = 'Waiting for the area to load';
+    } else if (telemetry.state === 'waiting') {
+        followPlayerHint =
+            'Waiting for your location. Enter the game with the Rust client connected';
+    } else if (!playerMap.mapId) {
+        followPlayerHint = 'No matching map for your current area';
+    }
     const logic = useSelector(logicSelector);
     const [navigationNotice, setNavigationNotice] = useState('');
     const [toolsOpen, setToolsOpen] = useState(false);
@@ -457,32 +471,45 @@ export default function PackViewer({
                         }
                         beforeZoom={
                             <>
-                                <button
-                                    type="button"
-                                    aria-label="Follow player"
-                                    aria-pressed={followPlayer}
-                                    title={`Follow player: ${followPlayer ? 'on' : 'off'} (${telemetry.state === 'waiting' ? 'waiting for client telemetry' : playerMap.reason}). Right-click to go to player`}
-                                    onClick={() => {
-                                        const next = !followPlayer;
-                                        followed.current = '';
-                                        setFollowPlayer(next);
-                                        if (next) goToPlayer();
-                                        try {
-                                            localStorage.setItem(
-                                                'sshd-v2:follow-player',
-                                                String(next),
-                                            );
-                                        } catch {
-                                            /* Optional preference. */
-                                        }
-                                    }}
-                                    onContextMenu={(event) => {
-                                        event.preventDefault();
-                                        goToPlayer();
-                                    }}
+                                <Tooltip
+                                    placement="bottom"
+                                    delay={350}
+                                    content={
+                                        <>
+                                            <strong>
+                                                Follow player:{' '}
+                                                {followPlayer ? 'On' : 'Off'}
+                                            </strong>
+                                            <div>{followPlayerHint}</div>
+                                        </>
+                                    }
                                 >
-                                    <Icon name="crosshairs" />
-                                </button>
+                                    <button
+                                        type="button"
+                                        aria-label="Follow player"
+                                        aria-pressed={followPlayer}
+                                        onClick={() => {
+                                            const next = !followPlayer;
+                                            followed.current = '';
+                                            setFollowPlayer(next);
+                                            if (next) goToPlayer();
+                                            try {
+                                                localStorage.setItem(
+                                                    'sshd-v2:follow-player',
+                                                    String(next),
+                                                );
+                                            } catch {
+                                                /* Optional preference. */
+                                            }
+                                        }}
+                                        onContextMenu={(event) => {
+                                            event.preventDefault();
+                                            goToPlayer();
+                                        }}
+                                    >
+                                        <Icon name="crosshairs" />
+                                    </button>
+                                </Tooltip>
                                 <button
                                     type="button"
                                     aria-label="Hide completed checks"
