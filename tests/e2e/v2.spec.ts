@@ -641,36 +641,38 @@ test('V2 association close protection handles Escape, backdrop, discard and appl
     await expect(summary).toHaveText(before!);
 });
 
-test('V2 bundled pack marks decoupled goddess cubes on login and live updates', async ({
+test('V2 marks decoupled goddess cubes on login and live updates', async ({
     page,
 }) => {
     await connectV2(page, 'Cube Player');
     await page
         .getByRole('button', { name: 'Faron Province', exact: true })
         .click();
-    await page.getByRole('button', { name: 'Deep Woods', exact: true }).click();
-    const map = page.getByRole('region', {
-        name: 'Map: Deep Woods',
+    const deepWoods = marker(page, 'Deep Woods');
+    const popup = page.getByRole('dialog', {
+        name: 'Deep Woods',
         exact: true,
     });
-    const firstCube = map.getByRole('button', {
-        name: 'Deep Woods - Goddess Cube Near Goron',
+    const firstCube = popup.getByRole('button', {
+        name: 'Deep Woods - Goddess Cube Near Goron Goddess Cube',
         exact: true,
     });
-    const secondCube = map.getByRole('button', {
-        name: 'Deep Woods - Goddess Cube in front of Temple',
+    const secondCube = popup.getByRole('button', {
+        name: 'Deep Woods - Goddess Cube in front of Temple Goddess Cube',
         exact: true,
     });
-    await expect(firstCube).toHaveAttribute('data-status', 'done');
-    await expect(secondCube).not.toHaveAttribute('data-status', 'done');
+    await deepWoods.hover();
+    await expect(firstCube).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(secondCube).toHaveCSS('text-decoration-line', 'none');
     await page
         .getByRole('button', { name: 'Server & Tools', exact: true })
         .click();
     await page.getByPlaceholder('Enter a command here').fill('!demo-cube');
     await page.getByPlaceholder('Enter a command here').press('Enter');
     await page.getByRole('button', { name: 'Tracker', exact: true }).click();
-    await expect(firstCube).toHaveAttribute('data-status', 'done');
-    await expect(secondCube).toHaveAttribute('data-status', 'done');
+    await deepWoods.hover();
+    await expect(firstCube).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(secondCube).toHaveCSS('text-decoration-line', 'line-through');
 });
 
 test('V2 follows Rust DataStorage on login and notifications without position subscriptions', async ({
