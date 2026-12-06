@@ -77,15 +77,22 @@ function pickSavedTrackerState(state: TrackerState): SavedTrackerState {
 
 function doExportTrackerState(): ThunkResult {
     return (_dispatch, getState) => {
-        const exportVal: TrackerStateExport = {
-            version: TRACKER_STATE_VERSION,
-            generatedAt: new Date().toISOString(),
-            state: pickSavedTrackerState(getState().tracker),
-        };
+        const generatedAt = new Date().toISOString();
         downloadJson(
-            `SSHD-Tracker-State-${new Date().toISOString().replaceAll(':', '-')}.json`,
-            exportVal,
+            `SSHD-Tracker-State-${generatedAt.replaceAll(':', '-')}.json`,
+            makeTrackerStateExport(getState().tracker, generatedAt),
         );
+    };
+}
+
+function makeTrackerStateExport(
+    state: TrackerState,
+    generatedAt: string,
+): TrackerStateExport {
+    return {
+        version: TRACKER_STATE_VERSION,
+        generatedAt,
+        state: pickSavedTrackerState(state),
     };
 }
 
@@ -95,7 +102,11 @@ function doImportTrackerState(raw: unknown): ThunkResult {
             throw new Error('Invalid tracker state file.');
         }
 
-        const payload = raw as {
+        const trackerExport = 'trackerState' in raw ? raw.trackerState : raw;
+        if (!trackerExport || typeof trackerExport !== 'object') {
+            throw new Error('Invalid tracker state file.');
+        }
+        const payload = trackerExport as {
             version?: string;
             state?: Partial<TrackerState>;
         };
@@ -376,10 +387,16 @@ function doExportUtSnapshot(
 }
 
 function doExportApServerData(exportData: ApServerDataExport): ThunkResult {
-    return () => {
+    return (_dispatch, getState) => {
         downloadJson(
-            `SSHD-AP-Server-Data-${new Date().toISOString().replaceAll(':', '-')}.json`,
-            exportData,
+            `SSHD-AP-Server-Data-${exportData.generatedAt.replaceAll(':', '-')}.json`,
+            {
+                ...exportData,
+                trackerState: makeTrackerStateExport(
+                    getState().tracker,
+                    exportData.generatedAt,
+                ),
+            },
         );
     };
 }

@@ -1323,9 +1323,18 @@ test('V2 footer connects to AP and tools expose session, state files, diagnostic
     await expect(
         tools.getByRole('button', { name: 'Snapshot', exact: true }),
     ).toBeVisible();
-    await expect(
-        tools.getByRole('button', { name: 'AP Server Data', exact: true }),
-    ).toBeVisible();
+    const apExportEvent = page.waitForEvent('download');
+    await tools
+        .getByRole('button', { name: 'AP Server Data', exact: true })
+        .click();
+    const apFile = (await (await apExportEvent).path())!;
+    const apReport = JSON.parse(fs.readFileSync(apFile, 'utf8'));
+    expect(apReport.connection.slot).toBe('Vegetation Player');
+    expect(apReport.checkedLocationIds).toHaveLength(8);
+    expect(apReport.trackerState).toEqual({
+        ...state,
+        generatedAt: apReport.generatedAt,
+    });
     await tools
         .getByRole('button', { name: 'Customization', exact: true })
         .click();
@@ -1385,6 +1394,15 @@ test('V2 footer connects to AP and tools expose session, state files, diagnostic
     await expect(
         tools.getByText('Checked Locations: 9', { exact: true }),
     ).toBeVisible();
+    const getSavedChecks = () =>
+        page.evaluate(
+            () =>
+                JSON.parse(localStorage.getItem('ssrTrackerState')!)
+                    .apCheckedChecks,
+        );
+    await expect.poll(getSavedChecks).not.toEqual(state.state.apCheckedChecks);
+    await tools.locator('input[type="file"]').setInputFiles(apFile);
+    await expect.poll(getSavedChecks).toEqual(state.state.apCheckedChecks);
 });
 
 test('V2 editor keeps the active map visible in its own list and compacts the inspector', async ({
