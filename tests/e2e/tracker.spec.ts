@@ -515,6 +515,44 @@ test.describe('tracker with simulated Archipelago server', () => {
         ).toBeVisible();
     });
 
+    test('V1 marks decoupled goddess cubes on login and live updates', async ({
+        page,
+    }) => {
+        const openDeepWoods = async () => {
+            await page
+                .getByRole('img', { name: 'Back to Sky', exact: true })
+                .click();
+            await page
+                .getByRole('button', { name: 'Faron Province', exact: true })
+                .click();
+            await page
+                .getByRole('button', { name: 'Deep Woods', exact: true })
+                .click();
+        };
+        await connectToFixture(page, 'Cube Player');
+        page.once('dialog', (dialog) => dialog.accept());
+        await page.getByRole('button', { name: 'Launch New Tracker' }).click();
+        await openDeepWoods();
+        await page
+            .getByRole('button', { name: 'Checked', exact: true })
+            .click();
+        const firstCube = page.getByText('Goddess Cube Near Goron');
+        const secondCube = page.getByText('Goddess Cube in front of Temple');
+        await expect(firstCube).toBeVisible();
+        await expect(secondCube).toHaveCount(0);
+        await page
+            .getByRole('button', { name: 'Open Server and Tools' })
+            .click();
+        await page.getByPlaceholder('Enter a command here').fill('!demo-cube');
+        await page.getByPlaceholder('Enter a command here').press('Enter');
+        await page
+            .getByRole('button', { name: 'Tracker', exact: true })
+            .click();
+        await openDeepWoods();
+        await expect(firstCube).toBeVisible();
+        await expect(secondCube).toBeVisible();
+    });
+
     test('synchronizes bird statue unlocks and exposes the per-province inventory', async ({
         page,
     }) => {

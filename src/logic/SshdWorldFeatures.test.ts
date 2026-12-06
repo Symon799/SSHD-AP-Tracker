@@ -401,6 +401,19 @@ describe('SSHD bird statues and goddess chest options', () => {
         }
     });
 
+    it('resolves all randomized cube names to real checks, not logic flags', () => {
+        const resolve = buildSshdApLocationResolver(logic);
+        const cubes = Object.entries(logic.checks).filter(
+            ([, check]) => check.type === 'goddess_cube',
+        );
+        expect(cubes).toHaveLength(27);
+        for (const [id, { name }] of cubes) {
+            expect(resolve(name)).toBe(id);
+            expect(resolve(name.toLowerCase())).toBe(id);
+            expect(resolve(`${name} (Cube Strike)`)).toBe(id);
+        }
+    });
+
     it('does not use discovered statues or the default province entrance instead of an unlock item', () => {
         const settings = { 'bird-statues-need-unlock': 'on' };
         const inventory = { '\\Sky\\Faron Pillar_DAY': 1 };

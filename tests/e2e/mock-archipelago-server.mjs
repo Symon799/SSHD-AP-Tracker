@@ -14,6 +14,8 @@ const progressiveSwordId = 2001;
 const statueUnlockId = 2002;
 const progressiveLoftwingId = 2003;
 const featureLocationIds = [1004, 1005, 1006, 1007];
+const firstCubeId = 1006;
+const secondCubeId = 1008;
 const loftwingScenarios = {
     'Loftwing Player': { start: 0, received: 1 },
     'Spiral Charge Player': { start: 0, received: 2 },
@@ -22,7 +24,7 @@ const loftwingScenarios = {
 };
 
 const gamePackage = {
-    checksum: 'sshd-e2e-fixture-v4',
+    checksum: 'sshd-e2e-fixture-v5',
     item_name_to_id: {
         'Progressive Sword': progressiveSwordId,
         'Sealed Grounds Statue Unlock': statueUnlockId,
@@ -35,7 +37,8 @@ const gamePackage = {
         'Upper Skyloft - Ring Knight Academy Bell': thirdLocationId,
         'Sealed Grounds - Sealed Grounds Bird Statue': 1004,
         'Deep Woods - Deep Woods Bird Statue': 1005,
-        'Deep Woods - Goddess Cube Near Goron': 1006,
+        'Deep Woods - Goddess Cube Near Goron': firstCubeId,
+        'Deep Woods - Goddess Cube in front of Temple': secondCubeId,
         'Lumpy Pumpkin - Goddess Chest near Gossip Stone': 1007,
     },
 };
@@ -101,6 +104,7 @@ webSocketServer.on('connection', (socket) => {
         for (const packet of packets) {
             if (packet.cmd === 'Connect') {
                 featureMode = packet.name === 'Feature Player';
+                const cubeMode = packet.name === 'Cube Player';
                 loftwingMode = loftwingScenarios[packet.name];
                 vegetation = vegetationFixture(packet.name);
                 authenticated = true;
@@ -137,10 +141,12 @@ webSocketServer.on('connection', (socket) => {
                         secondLocationId,
                         thirdLocationId,
                         ...(featureMode ? featureLocationIds : []),
+                        ...(cubeMode ? [secondCubeId] : []),
                         ...(vegetation?.ids ?? []),
                     ].filter((id) => !vegetation?.checked.includes(id)),
                     checked_locations: vegetation?.checked ?? [
                         checkedLocationId,
+                        ...(cubeMode ? [firstCubeId] : []),
                     ],
                     slot_data: vegetation
                         ? {
@@ -200,7 +206,14 @@ webSocketServer.on('connection', (socket) => {
                                           ? { 'Progressive Loftwing': 1 }
                                           : {},
                               }
-                            : slotData,
+                            : cubeMode
+                              ? {
+                                    ...slotData,
+                                    option_decouple_goddess_cubes_and_chests: 1,
+                                    option_goddess_chest_shuffle: 1,
+                                    option_goddess_chest_unlock: 1,
+                                }
+                              : slotData,
                     slot_info: {
                         1: {
                             name: packet.name,
@@ -260,6 +273,11 @@ webSocketServer.on('connection', (socket) => {
                             flags: 1,
                         },
                     ],
+                });
+            } else if (packet.cmd === 'Say' && packet.text === '!demo-cube') {
+                send(socket, {
+                    cmd: 'RoomUpdate',
+                    checked_locations: [secondCubeId],
                 });
             } else if (
                 packet.cmd === 'Say' &&

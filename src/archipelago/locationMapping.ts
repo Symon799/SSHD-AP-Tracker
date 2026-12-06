@@ -20,6 +20,8 @@ export function buildSshdApLocationResolver(logic: Logic) {
     };
 
     for (const [fullName, checkInfo] of Object.entries(logic.checks)) {
+        // Logic-only cube flags share a display name with the real AP check.
+        if (checkInfo.type === 'tr_dummy') continue;
         addAlias(checkInfo.name, fullName);
         if (checkInfo.type === 'goddess_cube') {
             addAlias(`${checkInfo.name} (Cube Strike)`, fullName);
