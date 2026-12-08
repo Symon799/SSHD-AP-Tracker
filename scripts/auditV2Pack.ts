@@ -3,7 +3,10 @@ import { load } from 'js-yaml';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseLogic } from '../src/logic/Logic';
 import type { RawLogic } from '../src/logic/UpstreamTypes';
-import { applyDefaultPackEntrances } from '../src/v2/defaultPackEntrances';
+import {
+    applyDefaultPackEntrances,
+    skyloftArrivalFallbacks,
+} from '../src/v2/defaultPackEntrances';
 import { applyDefaultTrackingRules } from '../src/v2/defaultPackTracking';
 import { gameAreas } from '../src/v2/gameAreas';
 import type { LocationRule } from '../src/v2/locationTracking';
@@ -34,6 +37,14 @@ const mapsById = new Map(pack.maps.map((map) => [map.id, map]));
 const arrivalOwners = new Map(
     pack.maps.flatMap((map) => map.entranceIds.map((id) => [id, map] as const)),
 );
+const coarseArrivals = [...arrivalOwners].filter(
+    ([id, map]) =>
+        map.name === 'Skyloft' &&
+        skyloftArrivalFallbacks.includes(
+            graph.entrances[id]?.short_name.split(' -> ').at(-1) ?? '',
+        ),
+);
+const coarseIds = new Set(coarseArrivals.map(([id]) => id));
 const links = pack.maps.flatMap((map) =>
     map.markers.flatMap((marker) =>
         marker.kind === 'link' ? [{ map, marker }] : [],
@@ -98,7 +109,10 @@ for (const [id, exit] of Object.entries(graph.exits)) {
         connection?.reverse_entrance ??
         (connection?.reverse_exit &&
             graph.vanillaConnections[connection.reverse_exit]);
-    const source = returnId ? arrivalOwners.get(returnId) : undefined;
+    const source =
+        returnId && !coarseIds.has(returnId)
+            ? arrivalOwners.get(returnId)
+            : undefined;
     const candidates =
         source && target
             ? links.filter(
@@ -226,6 +240,16 @@ const text = [
     '## Arrivals without a map',
     '',
     table(['Arrival', 'Arrival ID', 'Next action'], arrivalsToAdd),
+    '## Arrivals using a shared map',
+    '',
+    table(
+        ['Arrival', 'Arrival ID', 'Fallback map'],
+        coarseArrivals.map(([id, map]) => [
+            graph.entrances[id].short_name,
+            code(id),
+            map.name,
+        ]),
+    ),
     '## Player following to verify',
     '',
     'In **Configure associations → Player following**, use the observed stage code first. Add room, layer or entrance only if needed. Record real telemetry in Tools → Debug → Player tracking. The whole inventory below is authored, not yet certified in a live Rust session.',

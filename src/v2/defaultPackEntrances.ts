@@ -236,6 +236,21 @@ const directions: Direction[] = [
     ],
 ];
 
+// These interiors have no image of their own. Route to the containing map only;
+// the fallback does not identify a physical door marker.
+export const skyloftArrivalFallbacks = [
+    "Orielle and Parrow's House",
+    "Peatrice's House",
+    "Kukiel's House",
+    "Piper's House",
+    "Bertie's House",
+    "Sparrot's House",
+    "Pipit's House",
+    "Gondo's House",
+    "Rupin's House",
+    "Batreaux's House",
+];
+
 // A reviewed landing area may be useful even if its corresponding source marker
 // is missing or ambiguous. Unlisted areas intentionally have no automatic owner.
 const arrivals: Record<string, readonly string[]> = {
@@ -252,6 +267,7 @@ const arrivals: Record<string, readonly string[]> = {
         'Upper Skyloft',
         'Skyloft Village',
         'Skyloft Past Waterfall Cave',
+        ...skyloftArrivalFallbacks,
     ],
     'Knight Academy': [
         'Knight Academy',

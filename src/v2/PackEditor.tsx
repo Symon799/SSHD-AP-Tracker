@@ -8,6 +8,7 @@ import {
 } from 'react-contexify';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
+import { TooltipButton } from '../additionalComponents/Tooltip';
 import { logicSelector } from '../logic/Selectors';
 import { exitsByIdSelector } from '../tracker/Selectors';
 import { CatalogueList, useCatalogue } from './Catalogue';
@@ -79,10 +80,10 @@ const afterPaint = () =>
 
 export default function PackEditor({
     store,
-    defaultDocument,
+    loadDefault,
 }: {
     store: ReturnType<typeof useMapDocument>;
-    defaultDocument: MapDocument;
+    loadDefault: () => Promise<MapDocument>;
 }) {
     const {
         document,
@@ -628,21 +629,26 @@ export default function PackEditor({
                             role="status"
                             className={styles.saveStatus}
                             data-state={
-                                saveState === 'Saved locally'
-                                    ? isExported
-                                        ? 'complete'
-                                        : 'pending'
-                                    : [
-                                            'Saving…',
-                                            'Loading draft…',
-                                            'Unsaved changes',
-                                        ].includes(saveState)
-                                      ? 'pending'
-                                      : 'error'
+                                saveState === 'Default pack'
+                                    ? 'complete'
+                                    : saveState === 'Saved locally'
+                                      ? isExported
+                                          ? 'complete'
+                                          : 'pending'
+                                      : [
+                                              'Saving…',
+                                              'Loading draft…',
+                                              'Unsaved changes',
+                                          ].includes(saveState)
+                                        ? 'pending'
+                                        : 'error'
                             }
                         >
-                            {saveState} ·{' '}
-                            {isExported ? 'Exported' : 'Unexported changes'}
+                            {saveState}
+                            {saveState !== 'Default pack' &&
+                                (isExported
+                                    ? ' · Exported'
+                                    : ' · Unexported changes')}
                         </span>
                     </div>
                     <NameInput
@@ -663,24 +669,24 @@ export default function PackEditor({
                     >
                         <Icon name="file" /> New pack
                     </button>
-                    <button
+                    <TooltipButton
                         type="button"
                         aria-label="Undo"
-                        title="Undo"
+                        tooltip="Undo"
                         onClick={undo}
                         disabled={!canUndo}
                     >
                         <Icon name="undo" />
-                    </button>
-                    <button
+                    </TooltipButton>
+                    <TooltipButton
                         type="button"
                         aria-label="Redo"
-                        title="Redo"
+                        tooltip="Redo"
                         onClick={redo}
                         disabled={!canRedo}
                     >
                         <Icon name="redo" />
-                    </button>
+                    </TooltipButton>
                     <label className={styles.fileLabel}>
                         <Icon name="folder-open" /> Import pack
                         <input
@@ -738,7 +744,7 @@ export default function PackEditor({
                     </button>
                 </div>
                 <nav>
-                    <Link to="/v2">Preview Tracker</Link>
+                    <Link to="/v2/editor/preview">Preview Tracker</Link>
                 </nav>
             </header>
             <ResizableWorkspace
@@ -754,10 +760,10 @@ export default function PackEditor({
                                 <>
                                     <div className={styles.sectionHeading}>
                                         <h2>Maps ({pack.maps.length})</h2>
-                                        <button
+                                        <TooltipButton
                                             type="button"
                                             aria-label="New map"
-                                            title="New map"
+                                            tooltip="New map"
                                             onClick={() =>
                                                 setCreation({
                                                     mode: 'map',
@@ -766,7 +772,7 @@ export default function PackEditor({
                                             }
                                         >
                                             <Icon name="plus" />
-                                        </button>
+                                        </TooltipButton>
                                     </div>
                                     <MapHierarchyList
                                         pack={pack}
@@ -1549,20 +1555,23 @@ export default function PackEditor({
             )}
             {creation?.mode === 'pack' ? (
                 <NewPackDialog
+                    busy={busy}
                     onClose={() => setCreation(undefined)}
-                    onCreate={(name) => {
-                        const next = defaultDocument;
-                        commit({
-                            ...next,
-                            pack: { ...next.pack, id: newId(), name },
-                        });
-                        setMapId(next.pack.maps[0].id);
-                        setSelectedId(undefined);
-                        setSelectedChecks(new Set());
-                        setPlacement(undefined);
-                        setTarget(next.pack.maps[0].id);
-                        setCreation(undefined);
-                    }}
+                    onCreate={(name) =>
+                        void perform(async () => {
+                            const next = await loadDefault();
+                            commit({
+                                ...next,
+                                pack: { ...next.pack, id: newId(), name },
+                            });
+                            setMapId(next.pack.maps[0].id);
+                            setSelectedId(undefined);
+                            setSelectedChecks(new Set());
+                            setPlacement(undefined);
+                            setTarget(next.pack.maps[0].id);
+                            setCreation(undefined);
+                        })
+                    }
                 />
             ) : (
                 creation && (

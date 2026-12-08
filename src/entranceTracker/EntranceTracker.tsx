@@ -1,21 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 import {
     FixedSizeList as List,
     type ListChildComponentProps,
 } from 'react-window';
 import { Dialog } from '../additionalComponents/Dialog';
 import { Select, type SelectValue } from '../additionalComponents/Select';
+import { TooltipButton } from '../additionalComponents/Tooltip';
+import {
+    useIsApConnected,
+    useTrackerTelemetry,
+} from '../archipelago/ClientHooks';
+import { rustEntranceCandidates } from '../archipelago/entranceConnections';
 import { formatEntranceName } from '../logic/Entrances';
 import { forceSshdManualEntranceTestMode } from '../logic/EntranceTestMode';
+import { areaGraphSelector } from '../logic/Selectors';
+import type { RootState } from '../store/Store';
 import {
     entrancePoolsSelector,
+    exitsByIdSelector,
     exitsSelector,
     usedEntrancesSelector,
 } from '../tracker/Selectors';
 import { mapEntrance } from '../tracker/Slice';
 import { mapValues } from '../utils/Collections';
 import { useElementSize } from '../utils/React';
+import { reviewRustDiscovery } from '../v2/entranceDiscoveries';
 import styles from './EntranceTracker.module.css';
 
 function EntranceTracker({
@@ -23,19 +33,64 @@ function EntranceTracker({
     onOpenChange,
     onGoToExit,
     initialExitId,
+    syncArchipelago = true,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     onGoToExit: (exitId: string) => void;
     initialExitId?: string;
+    syncArchipelago?: boolean;
 }) {
     const dispatch = useDispatch();
+    const store = useStore<RootState>();
     const exits = useSelector(exitsSelector);
     const usedEntrances = useSelector(usedEntrancesSelector);
     const entrancePools = useSelector(entrancePoolsSelector);
+    const areaGraph = useSelector(areaGraphSelector);
+    const savedAutomatic = useSelector(
+        (state: RootState) => state.tracker.automaticEntranceMappings,
+    );
+    const entranceHistory = useSelector(
+        (state: RootState) => state.tracker.entranceMappingHistory,
+    );
+    const connected = useIsApConnected();
+    const { rustSpawn, rustDiscoveries } = useTrackerTelemetry();
+    const discoveries = useMemo(
+        () =>
+            open && syncArchipelago && connected
+                ? rustEntranceCandidates(areaGraph, {
+                      rustSpawn,
+                      rustDiscoveries,
+                  }).flatMap(({ mapping }) => (mapping ? [mapping] : []))
+                : [],
+        [
+            areaGraph,
+            connected,
+            open,
+            rustDiscoveries,
+            rustSpawn,
+            syncArchipelago,
+        ],
+    );
+    const automatic = useMemo(() => {
+        const byExit = new Map(
+            discoveries.map(({ exit, entrance }) => [exit, entrance]),
+        );
+        // Old tracker saves may only have the original automatic value in the history.
+        for (const entry of entranceHistory ?? []) {
+            if (entry.source !== 'manual' && entry.next)
+                byExit.set(entry.exit, entry.next);
+        }
+        for (const [exit, entrance] of Object.entries(savedAutomatic ?? {})) {
+            if (typeof entrance === 'string') byExit.set(exit, entrance);
+        }
+        return byExit;
+    }, [discoveries, entranceHistory, savedAutomatic]);
 
     const [exitSearch, setExitSearch] = useState('');
     const [entranceSearch, setEntranceSearch] = useState('');
+    const [editingExit, setEditingExit] = useState<string>();
+    const [restoreError, setRestoreError] = useState<string>();
     const initialExitName = initialExitId
         ? formatEntranceName(
               exits.find((entry) => entry.exit.id === initialExitId)?.exit
@@ -43,6 +98,10 @@ function EntranceTracker({
           )
         : '';
     useEffect(() => {
+        if (!open) {
+            setEditingExit(undefined);
+            setRestoreError(undefined);
+        }
         if (open && initialExitId !== undefined) {
             setExitSearch(initialExitName);
             setEntranceSearch('');
@@ -78,18 +137,49 @@ function EntranceTracker({
         [entrancePools, usedEntrances],
     );
 
-    const onEntranceChange = (from: string, entrance: string | undefined) => {
+    const onEntranceChange = (
+        from: string,
+        to: string | undefined,
+        source?: 'restored-automatic',
+    ) => {
         const scrollTop = listOuterRef.current?.scrollTop ?? 0;
-        if (!entrance) {
-            dispatch(mapEntrance({ from, to: undefined }));
-        } else {
-            dispatch(mapEntrance({ from, to: entrance }));
-        }
+        dispatch(mapEntrance({ from, to, source }));
+        setEditingExit(undefined);
+        setRestoreError(undefined);
         requestAnimationFrame(() => {
             if (listOuterRef.current) {
                 listOuterRef.current.scrollTop = scrollTop;
             }
         });
+    };
+
+    const restoreAutomatic = (exit: string, entrance: string) => {
+        const state = store.getState();
+        // Recompute routes without this override so its own inferred return
+        // doesn't count as a conflict with the original connection.
+        const withoutOverride = {
+            ...state,
+            tracker: {
+                ...state.tracker,
+                mappedExits: {
+                    ...state.tracker.mappedExits,
+                    [exit]: undefined,
+                },
+            },
+        };
+        const status = reviewRustDiscovery(
+            { exit, entrance },
+            discoveries.filter((entry) => entry.exit !== exit),
+            exitsByIdSelector(withoutOverride),
+            entrancePoolsSelector(state),
+            areaGraph,
+        );
+        if (status === 'Ready')
+            onEntranceChange(exit, entrance, 'restored-automatic');
+        else
+            setRestoreError(
+                `Could not restore automatic destination: ${status}.`,
+            );
     };
 
     const entranceLower = entranceSearch.toLowerCase();
@@ -117,6 +207,12 @@ function EntranceTracker({
 
     const row = ({ index, style }: ListChildComponentProps) => {
         const exit = filteredRows[index];
+        const baseline = exit.canAssign
+            ? automatic.get(exit.exit.id)
+            : undefined;
+        const isAutomatic = Boolean(baseline && baseline === exit.entrance?.id);
+        const isEditing = editingExit === exit.exit.id;
+        const canEdit = exit.canAssign && (!isAutomatic || isEditing);
         return (
             <div
                 key={exit.exit.id}
@@ -135,41 +231,85 @@ function EntranceTracker({
                 >
                     <span>{formatEntranceName(exit.exit.name)}</span>
                 </div>
-                <div style={{ flex: '1', minWidth: 0 }}>
-                    <Select
-                        selectedValue={
-                            exit.entrance && {
-                                label: formatEntranceName(exit.entrance.name),
-                                payload: exit.entrance.id,
-                                value: exit.entrance.id,
+                <div className={styles.destination}>
+                    <div
+                        className={`${styles.destinationSelect} ${isAutomatic && !isEditing ? styles.lockedDestination : ''}`}
+                        data-testid="entrance-destination"
+                    >
+                        <Select
+                            selectedValue={
+                                exit.entrance && {
+                                    label: formatEntranceName(
+                                        exit.entrance.name,
+                                    ),
+                                    payload: exit.entrance.id,
+                                    value: exit.entrance.id,
+                                }
                             }
-                        }
-                        onValueChange={(...args) =>
-                            onEntranceChange(exit.exit.id, ...args)
-                        }
-                        options={
-                            exit.canAssign
-                                ? (entranceOptions[exit.rule.pool] ?? [])
-                                : []
-                        }
-                        label={exit.exit.name}
-                        disabled={!exit.canAssign}
-                        searchable
-                        clearable
-                    />
-                </div>
-                <div>
-                    <button
-                        type="button"
-                        className="tracker-button"
+                            onValueChange={(...args) =>
+                                onEntranceChange(exit.exit.id, ...args)
+                            }
+                            options={
+                                canEdit
+                                    ? (entranceOptions[exit.rule.pool] ?? [])
+                                    : []
+                            }
+                            label={exit.exit.name}
+                            disabled={!canEdit}
+                            searchable
+                            clearable={!baseline}
+                        />
+                    </div>
+                    {isAutomatic && (
+                        <TooltipButton
+                            className={`tracker-button ${styles.rowAction}`}
+                            tooltip={
+                                isEditing
+                                    ? 'Cancel override'
+                                    : 'Override automatic destination'
+                            }
+                            onClick={() =>
+                                setEditingExit(
+                                    isEditing ? undefined : exit.exit.id,
+                                )
+                            }
+                        >
+                            <i
+                                className={
+                                    isEditing
+                                        ? 'fas fa-times'
+                                        : 'fas fa-pencil-alt'
+                                }
+                                aria-hidden="true"
+                            />
+                        </TooltipButton>
+                    )}
+                    {baseline && !isAutomatic && (
+                        <TooltipButton
+                            className={`tracker-button ${styles.rowAction}`}
+                            tooltip="Restore automatic destination"
+                            onClick={() =>
+                                restoreAutomatic(exit.exit.id, baseline)
+                            }
+                        >
+                            <i className="fas fa-undo" aria-hidden="true" />
+                        </TooltipButton>
+                    )}
+                    <TooltipButton
+                        className={`tracker-button ${styles.rowAction}`}
+                        tooltip="Go to destination"
+                        aria-label="Go to"
                         disabled={!exit.entrance}
                         onClick={() => {
                             onOpenChange(false);
                             onGoToExit(exit.exit.id);
                         }}
                     >
-                        Go to
-                    </button>
+                        <i
+                            className="fas fa-map-marker-alt"
+                            aria-hidden="true"
+                        />
+                    </TooltipButton>
                 </div>
             </div>
         );
@@ -184,10 +324,9 @@ function EntranceTracker({
             hideFooter
         >
             <div className={styles.entranceDialog}>
-                <div style={{ display: 'flex', gap: 4, flex: '0 0 auto' }}>
+                <div className={styles.filters}>
                     <input
                         className="tracker-input"
-                        style={{ flex: '1' }}
                         type="search"
                         placeholder="Search exits"
                         onChange={(e) => setExitSearch(e.target.value)}
@@ -195,27 +334,25 @@ function EntranceTracker({
                     />
                     <input
                         className="tracker-input"
-                        style={{ flex: '1' }}
                         type="search"
                         placeholder="Search entrances"
                         onChange={(e) => setEntranceSearch(e.target.value)}
                         value={entranceSearch}
                     />
-                    <div>
-                        <button
-                            type="button"
-                            className="tracker-button"
-                            onClick={clearFilters}
-                        >
-                            Clear Filters
-                        </button>
-                    </div>
+                    <button
+                        type="button"
+                        className={`tracker-button ${styles.clearFilters}`}
+                        onClick={clearFilters}
+                    >
+                        Clear Filters
+                    </button>
                 </div>
                 {forceSshdManualEntranceTestMode && (
                     <p style={{ margin: '10px 2px 4px', color: '#9a6700' }}>
                         Local entrance test mode: seed settings are ignored.
                     </p>
                 )}
+                {restoreError && <p role="status">{restoreError}</p>}
                 <div className={styles.listViewport} ref={listViewportRef}>
                     {filteredRows.length ? (
                         <List

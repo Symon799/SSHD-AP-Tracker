@@ -673,7 +673,11 @@ function getSlotDataLocationCount(slotData: SlotData): number | undefined {
     return undefined;
 }
 
-import { rustLocationKey, TrackerTelemetryStore } from './TrackerTelemetry';
+import {
+    rustEntranceKeys,
+    rustLocationKey,
+    TrackerTelemetryStore,
+} from './TrackerTelemetry';
 
 const MAX_MESSAGES = 1000;
 const GAME_NAME = 'Skyward Sword HD';
@@ -1056,6 +1060,7 @@ export class APClientManager {
             ...(this.cubeDataKey === undefined ? [] : [this.cubeDataKey]),
             ...this.gratitudeDataStorageKeys,
             ...this.progressiveSwordDataStorageKeys,
+            ...Object.values(this.trackerStorageKeys() ?? {}),
         ];
         const subscribedDataStorageValues = Object.fromEntries(
             subscribedDataStorageKeys.map((key) => [
@@ -1101,6 +1106,16 @@ export class APClientManager {
                 progressiveMitts: this.inventory['Progressive Mitts'],
             },
         };
+    }
+
+    private trackerStorageKeys() {
+        const session = this.trackerTelemetry.getSnapshot().session;
+        return session
+            ? {
+                  location: rustLocationKey(session.seed, session.slotName),
+                  ...rustEntranceKeys(session.seed, session.slotName),
+              }
+            : undefined;
     }
 
     private clearApServerExportData() {
@@ -1288,7 +1303,7 @@ export class APClientManager {
         const telemetryEpoch = ++this.telemetryEpoch;
         this.trackerTelemetry.reset();
         let telemetrySeed = '';
-        let locationKey: string | undefined;
+        let trackerKeys: string[] = [];
         client.socket.on('roomInfo', (content) => {
             telemetrySeed = content.seed_name;
         });
@@ -1307,8 +1322,8 @@ export class APClientManager {
                             player.team === content.team &&
                             player.slot === content.slot,
                     )?.name ?? slot;
-                locationKey = rustLocationKey(telemetrySeed, slotName);
-                if (telemetryEpoch === this.telemetryEpoch)
+                const slotData = content.slot_data as Record<string, unknown>;
+                if (telemetryEpoch === this.telemetryEpoch) {
                     this.trackerTelemetry.reset({
                         server,
                         seed: telemetrySeed,
@@ -1316,11 +1331,18 @@ export class APClientManager {
                         slot: content.slot,
                         slotName,
                     });
+                    const keys = this.trackerStorageKeys();
+                    trackerKeys = Object.values(keys ?? {});
+                    if (keys)
+                        this.trackerTelemetry.receiveRustStorage(
+                            keys.spawn,
+                            slotData.entrance_start_spawn,
+                        );
+                }
                 this.hasDeliveredRequiredDungeonsToTracker = false;
                 this.hasDeliveredCheckedLocationsToTracker = false;
                 setStoredArchipelagoServer(server);
                 setStoredArchipelagoSlot(slot);
-                const slotData = content.slot_data as Record<string, unknown>;
                 this.loadedSettings = optionIndicesToOptions(
                     optionDefs,
                     slotData as Record<string, number | string | string[]>,
@@ -1350,7 +1372,7 @@ export class APClientManager {
                     progressiveSwordDataStorageKeys(content.team, content.slot);
                 const dataStorageKeys = [
                     this.cubeDataKey,
-                    locationKey,
+                    ...trackerKeys,
                     ...this.gratitudeDataStorageKeys,
                     ...this.progressiveSwordDataStorageKeys,
                 ];
@@ -1533,16 +1555,13 @@ export class APClientManager {
         });
 
         client.socket.on('retrieved', (content) => {
-            if (
-                telemetryEpoch === this.telemetryEpoch &&
-                locationKey &&
-                Object.hasOwn(content.keys, locationKey)
-            ) {
-                this.trackerTelemetry.receiveRustLocation(
-                    locationKey,
-                    content.keys[locationKey],
-                );
-            }
+            if (telemetryEpoch === this.telemetryEpoch)
+                for (const key of trackerKeys)
+                    if (Object.hasOwn(content.keys, key))
+                        this.trackerTelemetry.receiveRustStorage(
+                            key,
+                            content.keys[key],
+                        );
             this.recordApDataStorageKeys(
                 content.keys as Record<string, unknown>,
             );
@@ -1557,7 +1576,7 @@ export class APClientManager {
 
         client.socket.on('setReply', (content) => {
             if (telemetryEpoch === this.telemetryEpoch)
-                this.trackerTelemetry.receiveRustLocation(
+                this.trackerTelemetry.receiveRustStorage(
                     content.key,
                     content.value,
                 );

@@ -13,3 +13,42 @@
     min-height: 0;
     overflow: hidden;
 }
+
+.filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    gap: 4px;
+    flex: 0 0 auto;
+}
+
+.clearFilters,
+.rowAction {
+    transform: none;
+}
+
+.destination {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: stretch;
+    gap: 5px;
+}
+
+.destinationSelect {
+    flex: 1;
+    min-width: 0;
+}
+
+.lockedDestination {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.rowAction {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    flex: 0 0 38px;
+    width: 38px;
+    padding: 0;
+}

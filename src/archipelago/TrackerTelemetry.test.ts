@@ -71,6 +71,53 @@ describe('Rust DataStorage location', () => {
         expect(store.getSnapshot().location).toBeUndefined();
     });
 });
+describe('Rust DataStorage entrances', () => {
+    it('keeps the slot spawn when storage is empty and scopes accumulated pairs to the current session', () => {
+        const store = new TrackerTelemetryStore();
+        const spawn = 'sshd_rs_test_Player One_entrance_start_spawn';
+        const discoveries = 'sshd_rs_test_Player One_entrance_discoveries';
+        store.reset(session);
+        store.receiveRustStorage(
+            spawn,
+            'Great Tree Interior Underwater -> Faron Woods',
+        );
+        store.receiveRustStorage(spawn, null);
+        expect(store.getSnapshot().rustSpawn).toBe(
+            'Great Tree Interior Underwater -> Faron Woods',
+        );
+        store.receiveRustStorage(
+            'sshd_rs_test_Player Two_entrance_discoveries',
+            { wrong: 'slot' },
+        );
+        store.receiveRustStorage(
+            'sshd_rs_other_Player One_entrance_discoveries',
+            { wrong: 'seed' },
+        );
+        expect(store.getSnapshot().rustDiscoveries).toBeUndefined();
+        store.receiveRustStorage(discoveries, {
+            doorA: 'arrivalA',
+            invalid: [],
+        });
+        store.receiveRustStorage(discoveries, {
+            doorA: 'arrivalA',
+            doorB: 'arrivalB',
+        });
+        const snapshot = store.getSnapshot();
+        expect(snapshot.rustDiscoveries).toEqual([
+            { exit: 'doorA', entrance: 'arrivalA' },
+            { exit: 'doorB', entrance: 'arrivalB' },
+        ]);
+        store.receiveRustStorage(discoveries, {
+            doorB: 'arrivalB',
+            doorA: 'arrivalA',
+        });
+        expect(store.getSnapshot()).toBe(snapshot);
+        store.reset({ ...session, slotName: 'Player Two' });
+        store.receiveRustStorage(discoveries, { doorA: 'arrivalA' });
+        expect(store.getSnapshot().rustDiscoveries).toBeUndefined();
+        expect(store.getSnapshot().rustSpawn).toBeUndefined();
+    });
+});
 describe('Proposed tracker telemetry contract', () => {
     it('validates explicit seed/team/slot identity and rejects unqualified legacy data', () => {
         expect(parseTrackerTelemetry(frame(), session)?.location).toEqual({

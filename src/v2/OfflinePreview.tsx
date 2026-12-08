@@ -2,7 +2,6 @@ import { useState, type ReactNode } from 'react';
 import { Provider, useStore } from 'react-redux';
 import { useIsApConnected } from '../archipelago/ClientHooks';
 import { createStore, type Store } from '../store/Store';
-import { MakeTooltipsAvailable } from '../tooltips/TooltipHooks';
 import { reset } from '../tracker/Slice';
 import {
     offlinePresets,
@@ -55,9 +54,7 @@ export default function OfflinePreview({
     );
     return (
         <Provider store={connected ? live : (preview?.store ?? live)}>
-            <MakeTooltipsAvailable>
-                {children(control, !connected && Boolean(preview))}
-            </MakeTooltipsAvailable>
+            {children(control, !connected && Boolean(preview))}
         </Provider>
     );
 }

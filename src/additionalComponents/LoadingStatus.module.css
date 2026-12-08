@@ -1,0 +1,57 @@
+.screen,
+.inline {
+    display: grid;
+    place-items: center;
+    color: var(--scheme-text);
+}
+
+.screen {
+    box-sizing: border-box;
+    min-height: 100dvh;
+    padding: 24px;
+    background: var(--scheme-background);
+}
+
+.status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+    font:
+        500 14px/1.5 system-ui,
+        sans-serif;
+    overflow-wrap: anywhere;
+}
+
+.screen .status {
+    flex-direction: column;
+    gap: 14px;
+}
+
+.spinner {
+    box-sizing: border-box;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border: 2px solid color-mix(in srgb, currentColor 20%, transparent);
+    border-top-color: var(--scheme-text);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+}
+
+.screen .spinner {
+    width: 28px;
+    height: 28px;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spinner {
+        animation: none;
+    }
+}

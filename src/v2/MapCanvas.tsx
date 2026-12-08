@@ -7,6 +7,7 @@ import {
     type PointerEvent,
     type ReactNode,
 } from 'react';
+import { TooltipButton } from '../additionalComponents/Tooltip';
 import { useElementSize } from '../utils/React';
 import {
     markerSelectionBounds,
@@ -73,7 +74,6 @@ export default function MapCanvas({
     onDropCheck,
     onNavigateLink,
     onBackgroundClick,
-    overlay,
     navigation,
     beforeZoom,
     markerTitles,
@@ -95,7 +95,6 @@ export default function MapCanvas({
     onMove?: (id: string, x: number, y: number, mergeTarget?: string) => void;
     onPlace?: (x: number, y: number) => void;
     onBackgroundClick?: () => void;
-    overlay?: ReactNode;
     navigation?: ReactNode;
     beforeZoom?: ReactNode;
     markerTitles?: Record<string, string>;
@@ -538,17 +537,18 @@ export default function MapCanvas({
     };
     return (
         <section className={styles.canvas} aria-label={`Map: ${map.name}`}>
-            <div className={styles.mapToolbar}>
-                <div className={styles.mapHeading}>
-                    {navigation}
-                    <h2>{map.name}</h2>
-                </div>
+            <div
+                className={styles.mapToolbar}
+                data-centered-title={navigation ? true : undefined}
+            >
+                {navigation}
+                <h2 title={navigation ? map.name : undefined}>{map.name}</h2>
                 <div className={styles.actions}>
                     {onTransformChecks && (
-                        <button
+                        <TooltipButton
                             type="button"
                             aria-label="Select map markers"
-                            title="Select map markers"
+                            tooltip="Select map markers"
                             aria-pressed={batchMode && !onPlace}
                             disabled={Boolean(onPlace)}
                             onClick={() => {
@@ -559,7 +559,7 @@ export default function MapCanvas({
                             }}
                         >
                             <Icon name="object-group" />
-                        </button>
+                        </TooltipButton>
                     )}
                     {batchMode && !onPlace && (
                         <output
@@ -572,24 +572,24 @@ export default function MapCanvas({
                     )}
                     {transferPreview && (
                         <>
-                            <button
+                            <TooltipButton
                                 type="button"
-                                title="Place at map center"
+                                tooltip="Place at map center"
                                 aria-label="Place at map center"
                                 onClick={() =>
                                     onPlace?.(map.width / 2, map.height / 2)
                                 }
                             >
                                 <Icon name="check" />
-                            </button>
-                            <button
+                            </TooltipButton>
+                            <TooltipButton
                                 type="button"
-                                title="Cancel move"
+                                tooltip="Cancel move"
                                 aria-label="Cancel move"
                                 onClick={onCancelTransfer}
                             >
                                 <Icon name="times" />
-                            </button>
+                            </TooltipButton>
                         </>
                     )}
                     {beforeZoom}
@@ -626,9 +626,9 @@ export default function MapCanvas({
                             {Math.round(zoom * 100)}%
                         </span>
                     </MapRangeControl>
-                    <button
+                    <TooltipButton
                         type="button"
-                        title="Fit map"
+                        tooltip="Fit map"
                         aria-label="Fit map"
                         onClick={() => {
                             changeZoom(1);
@@ -637,13 +637,10 @@ export default function MapCanvas({
                         }}
                     >
                         <Icon name="expand" />
-                    </button>
+                    </TooltipButton>
                 </div>
             </div>
             <div className={styles.canvasArea}>
-                {Boolean(overlay) && (
-                    <div className={styles.mapOverlay}>{overlay}</div>
-                )}
                 <div
                     className={`${styles.viewport} ${batchMode && !onPlace ? styles.marqueeMode : ''} ${transferPreview ? styles.transferActive : ''}`}
                     ref={viewport}

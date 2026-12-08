@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
-import Tooltip from '../additionalComponents/Tooltip';
+import { ControlTooltip, TooltipButton } from '../additionalComponents/Tooltip';
 import {
     useApConnectionStatusString,
     useIsApConnected,
@@ -32,9 +32,11 @@ import { matchPlayerMap } from './locationTracking';
 import MapCanvas, { Icon } from './MapCanvas';
 import MapHoverPanel from './MapHoverPanel';
 import { findMapForChecks } from './mapNavigation';
+import { buildV2NavigationDiagnostic } from './navigationDiagnostic';
 import {
     checkEra,
     linkDestination,
+    mapLinkBrowseDestination,
     placedChecks,
     summarizeChecks,
     type CheckMarker,
@@ -104,6 +106,8 @@ export default function PackViewer({
     requestedMap,
     notice,
     trackingPaused = false,
+    editorPreview = false,
+    connectPath,
     presetControl,
 }: {
     document: MapDocument;
@@ -111,6 +115,8 @@ export default function PackViewer({
     requestedMap?: { id: string };
     notice?: string;
     trackingPaused?: boolean;
+    editorPreview?: boolean;
+    connectPath: string;
     presetControl?: ReactNode;
 }) {
     const { pack, images } = document;
@@ -271,6 +277,14 @@ export default function PackViewer({
     const available = (id: string) => getState(id) === 'inLogic';
     const destination = (marker: MapMarker) =>
         marker.kind === 'link'
+            ? mapLinkBrowseDestination(
+                  marker,
+                  pack,
+                  logic.areaGraph.vanillaConnections,
+              )
+            : undefined;
+    const arrivalDestination = (marker: MapMarker) =>
+        marker.kind === 'link'
             ? linkDestination(
                   marker,
                   pack,
@@ -323,31 +337,37 @@ export default function PackViewer({
         summaries[marker.id]?.status === 'done';
     const hovered = hover && !hidden(hover.marker) ? hover.marker : undefined;
     const target = hovered ? destination(hovered) : undefined;
+    const arrivalTarget = hovered ? arrivalDestination(hovered) : undefined;
     const footer = (
         <footer className={`${styles.footer} ${styles.footerDock}`}>
             <nav
                 className={styles.footerActions}
                 aria-label="Tracker navigation"
             >
-                <button
+                <TooltipButton
                     type="button"
                     aria-label={toolsOpen ? 'Tracker' : 'Server & Tools'}
-                    title={toolsOpen ? 'Tracker' : 'Server & Tools'}
+                    tooltip={toolsOpen ? 'Tracker' : 'Server & Tools'}
+                    tooltipPlacement="top"
                     onClick={() => {
                         close();
                         setToolsOpen(!toolsOpen);
                     }}
                 >
                     <Icon name={toolsOpen ? 'window-maximize' : 'cog'} />
-                </button>
-                <Link
-                    className={styles.footerIconLink}
-                    to="/v2/connect"
-                    aria-label="Connect"
-                    title="Connect to Archipelago"
+                </TooltipButton>
+                <ControlTooltip
+                    content="Connect to Archipelago"
+                    placement="top"
                 >
-                    <Icon name="plug" />
-                </Link>
+                    <Link
+                        className={styles.footerIconLink}
+                        to={connectPath}
+                        aria-label="Connect"
+                    >
+                        <Icon name="plug" />
+                    </Link>
+                </ControlTooltip>
             </nav>
             <span className={styles.connectionCaption} title={connection}>
                 {connection}
@@ -358,21 +378,42 @@ export default function PackViewer({
         <div className={styles.app}>
             <header className={styles.header}>
                 <strong>SSHD Map Tracker</strong>
-                <span className={styles.badge}>V2 Preview</span>
-                <nav>
-                    {presetControl}
-                    <span className={styles.packCaption} title={pack.name}>
-                        {pack.name}
-                    </span>
-                    <Link to="/v2/editor">Map Editor</Link>
-                </nav>
+                {editorPreview && (
+                    <>
+                        <span className={styles.badge}>V2 Preview</span>
+                        <nav>
+                            {presetControl}
+                            <span
+                                className={styles.packCaption}
+                                title={pack.name}
+                            >
+                                {pack.name}
+                            </span>
+                            <Link to="/v2/editor">Map Editor</Link>
+                        </nav>
+                    </>
+                )}
             </header>
             {toolsOpen ? (
                 <section
                     className={styles.toolsPage}
                     aria-label="Server & Tools"
                 >
-                    <TrackerTools footer={footer} pack={pack} />
+                    <TrackerTools
+                        footer={footer}
+                        pack={pack}
+                        getNavigationDiagnostic={() =>
+                            buildV2NavigationDiagnostic(
+                                document,
+                                exits,
+                                telemetry,
+                                map.id,
+                                followPlayer,
+                                trackingPaused,
+                                logic.areaGraph.vanillaConnections,
+                            )
+                        }
+                    />
                 </section>
             ) : (
                 <ResizableWorkspace
@@ -443,18 +484,18 @@ export default function PackViewer({
                         images={images}
                         navigation={
                             <div className={styles.actions}>
-                                <button
+                                <TooltipButton
                                     type="button"
-                                    title="World map"
+                                    tooltip="World map"
                                     aria-label="World map"
                                     onClick={() => navigate(pack.maps[0].id)}
                                 >
                                     <Icon name="globe" />
-                                </button>
-                                <button
+                                </TooltipButton>
+                                <TooltipButton
                                     type="button"
                                     aria-label="Previous map"
-                                    title="Previous map"
+                                    tooltip="Previous map"
                                     disabled={!history.length}
                                     onClick={() => {
                                         const previous = history.at(-1);
@@ -466,14 +507,28 @@ export default function PackViewer({
                                     }}
                                 >
                                     <Icon name="arrow-left" />
-                                </button>
+                                </TooltipButton>
+                                {(entranceRandomized ||
+                                    forceSshdManualEntranceTestMode) && (
+                                    <TooltipButton
+                                        type="button"
+                                        className={styles.entranceButton}
+                                        aria-label="Entrances"
+                                        tooltip="Entrances"
+                                        onClick={() => {
+                                            close();
+                                            onEntrances();
+                                        }}
+                                    >
+                                        <Icon name="door-open" />
+                                        <span>Entrances</span>
+                                    </TooltipButton>
+                                )}
                             </div>
                         }
                         beforeZoom={
                             <>
-                                <Tooltip
-                                    placement="bottom"
-                                    delay={350}
+                                <ControlTooltip
                                     content={
                                         <>
                                             <strong>
@@ -509,12 +564,12 @@ export default function PackViewer({
                                     >
                                         <Icon name="crosshairs" />
                                     </button>
-                                </Tooltip>
-                                <button
+                                </ControlTooltip>
+                                <TooltipButton
                                     type="button"
                                     aria-label="Hide completed checks"
                                     aria-pressed={hideCompleted}
-                                    title={
+                                    tooltip={
                                         hideCompleted
                                             ? 'Show completed checks'
                                             : 'Hide completed checks'
@@ -538,7 +593,7 @@ export default function PackViewer({
                                             hideCompleted ? 'eye-slash' : 'eye'
                                         }
                                     />
-                                </button>
+                                </TooltipButton>
                             </>
                         }
                         selected={hovered?.id}
@@ -546,23 +601,6 @@ export default function PackViewer({
                         onHover={openHover}
                         onLeave={closeSoon}
                         onViewportChange={close}
-                        overlay={
-                            entranceRandomized ||
-                            forceSshdManualEntranceTestMode ? (
-                                <button
-                                    type="button"
-                                    className={styles.entranceButton}
-                                    aria-label="Entrances"
-                                    title="Entrances"
-                                    onClick={() => {
-                                        close();
-                                        onEntrances();
-                                    }}
-                                >
-                                    <Icon name="door-open" />
-                                </button>
-                            ) : undefined
-                        }
                         states={Object.fromEntries(
                             map.markers.map((marker) => {
                                 const status = summaries[marker.id].status;
@@ -640,9 +678,19 @@ export default function PackViewer({
                             >
                                 <span>
                                     {exits[hovered.exitId]?.entrance
-                                        ? `Arrival: ${formatEntranceName(exits[hovered.exitId].entrance!.name)}${target ? ` · ${pack.maps.find((entry) => entry.id === target)?.name}` : ' · No map assigned'}`
+                                        ? `Arrival: ${formatEntranceName(exits[hovered.exitId].entrance!.name)}${arrivalTarget ? ` · ${pack.maps.find((entry) => entry.id === arrivalTarget)?.name}` : ' · No map assigned'}`
                                         : 'Destination not mapped in Entrances'}
                                 </span>
+                                {arrivalTarget && arrivalTarget !== target && (
+                                    <button
+                                        type="button"
+                                        aria-label="Go to shuffled destination"
+                                        title="Go to shuffled destination"
+                                        onClick={() => navigate(arrivalTarget)}
+                                    >
+                                        <Icon name="external-link-alt" />
+                                    </button>
+                                )}
                                 <button
                                     type="button"
                                     aria-label="Edit entrance connection"
@@ -652,7 +700,7 @@ export default function PackViewer({
                                         onEntrances(hovered.exitId);
                                     }}
                                 >
-                                    <Icon name="random" />
+                                    <Icon name="pencil-alt" />
                                 </button>
                             </div>
                         )}

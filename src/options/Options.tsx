@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { useStore } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import LoadingStatus from '../additionalComponents/LoadingStatus';
 import {
     ClientManagerContext,
     useApConnectionStatus,
@@ -333,26 +334,10 @@ function ConnectionCard({
                 />
             </div>
             {loadingState?.type === 'loading' && (
-                <LoadingStateIndicator loadingState={loadingState} />
+                <div className={styles.loadingState}>
+                    <LoadingStatus inline message="Loading SSHD logic..." />
+                </div>
             )}
-        </div>
-    );
-}
-
-function LoadingStateIndicator({
-    loadingState,
-}: {
-    loadingState: LoadingState | undefined;
-}) {
-    return (
-        <div className={styles.loadingState}>
-            <span>
-                {loadingState?.type === 'loading'
-                    ? 'Loading SSHD logic...'
-                    : loadingState
-                      ? `❌ ${loadingState.error}`
-                      : 'SSHD logic ready'}
-            </span>
         </div>
     );
 }

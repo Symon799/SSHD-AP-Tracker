@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { TooltipButton } from '../additionalComponents/Tooltip';
 import styles from './v2.module.css';
 
 export default function MapRangeControl({
@@ -53,17 +54,17 @@ export default function MapRangeControl({
                     setOpen(false);
             }}
         >
-            <button
+            <TooltipButton
                 type="button"
                 ref={trigger}
                 aria-label={label}
-                title={label}
+                tooltip={label}
                 aria-expanded={open}
                 aria-controls={open ? id : undefined}
                 onClick={() => setOpen(!open)}
             >
                 {children}
-            </button>
+            </TooltipButton>
             {open && (
                 <div id={id} className={styles.mapRangePopover}>
                     <span aria-hidden="true">{value}%</span>

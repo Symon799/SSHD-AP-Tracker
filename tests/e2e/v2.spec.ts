@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Dialog, type Page } from '@playwright/test';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { load } from 'js-yaml';
 import fs from 'node:fs';
@@ -6,43 +6,107 @@ import path from 'node:path';
 
 // Legacy interaction scenarios retain their original, stable geographic fixture.
 // The bundled-pack scenarios below exercise the actual contributor default.
-const defaultPackAssets = '**/default-map-pack.zip*';
-let legacyArchive: Buffer | undefined;
+const defaultPackManifest = '**/v2-pack/pack.json';
+const legacyImages = {
+    world: 'Sky',
+    skyloft: 'Skyloft',
+    faron: 'Faron',
+    eldin: 'Eldin',
+    lanayru: 'Lanayru',
+};
 test.beforeEach(async ({ page }, info) => {
     if (info.title.startsWith('V2 bundled')) {
         info.setTimeout(90_000);
         return;
     }
-    await page.route(defaultPackAssets, async (route) => {
-        if (route.request().url().endsWith('.2')) {
-            await route.fulfill({ body: '' });
-            return;
-        }
-        if (!legacyArchive) {
-            const manifest = fs.readFileSync('tests/e2e/v2-legacy-pack.json');
-            const files: Record<string, Uint8Array> = { 'pack.json': manifest };
-            for (const [id, image] of Object.entries({
-                world: 'Sky',
-                skyloft: 'Skyloft',
-                faron: 'Faron',
-                eldin: 'Eldin',
-                lanayru: 'Lanayru',
-            }))
-                files[`images/${id}.png`] = fs.readFileSync(
-                    `src/assets/maps/${image}.png`,
-                );
-            legacyArchive = Buffer.from(zipSync(files, { level: 1 }));
-        }
+    await page.route(defaultPackManifest, async (route) => {
+        const pack = JSON.parse(
+            fs.readFileSync('tests/e2e/v2-legacy-pack.json', 'utf8'),
+        );
         await route.fulfill({
-            body: legacyArchive,
-            contentType: 'application/zip',
+            json: {
+                pack,
+                images: Object.fromEntries(
+                    Object.keys(legacyImages).map((id) => {
+                        const image = `images/${id}.png`;
+                        return [image, image];
+                    }),
+                ),
+            },
         });
     });
+    for (const [id, image] of Object.entries(legacyImages)) {
+        await page.route(`**/v2-pack/images/${id}.png`, (route) =>
+            route.fulfill({ path: `src/assets/maps/${image}.png` }),
+        );
+    }
+});
+
+test('V2 bundled pack only loads visited images and does not save an untouched default', async ({
+    page,
+}) => {
+    const images = new Set<string>();
+    let catalogueRequests = 0;
+    page.on('request', (request) => {
+        const path = new URL(request.url()).pathname;
+        if (path === '/v2-pack/pack.json') catalogueRequests++;
+        if (path.startsWith('/v2-pack/images/')) images.add(path);
+    });
+    await page.goto('/v2/connect');
+    await expect(page.getByPlaceholder('Slot name')).toBeVisible();
+    expect(catalogueRequests).toBe(0);
+    await page.goto('/v2/editor');
+    await expect(
+        page.getByRole('status').filter({ hasText: 'Default pack' }),
+    ).toBeVisible();
+    const mapImage = page.getByTestId('map-stage').getByRole('img');
+    await expect
+        .poll(() =>
+            mapImage.evaluate((image: HTMLImageElement) => image.naturalWidth),
+        )
+        .toBeGreaterThan(0);
+    expect(images.size).toBe(1);
+    await page
+        .getByRole('button', { name: 'Edit Skyloft', exact: true })
+        .click();
+    await expect(mapImage).toHaveAttribute('alt', 'Skyloft');
+    await expect
+        .poll(() =>
+            mapImage.evaluate((image: HTMLImageElement) => image.naturalWidth),
+        )
+        .toBeGreaterThan(0);
+    expect(images.size).toBe(2);
+    const hasDraft = await page.evaluate(
+        () =>
+            new Promise<boolean>((resolve, reject) => {
+                const open = indexedDB.open('sshd-v2-map-packs', 1);
+                open.onerror = () => reject(open.error);
+                open.onsuccess = () => {
+                    const db = open.result;
+                    const draft = db
+                        .transaction('drafts')
+                        .objectStore('drafts')
+                        .get('current');
+                    draft.onsuccess = () => {
+                        db.close();
+                        resolve(draft.result !== undefined);
+                    };
+                    draft.onerror = () => reject(draft.error);
+                };
+            }),
+    );
+    expect(hasDraft).toBe(false);
+    expect(catalogueRequests).toBe(1);
 });
 
 test('V2 bundled pack preserves local edits and becomes the base for New pack', async ({
     page,
 }) => {
+    let catalogueRequests = 0;
+    page.on('request', (request) => {
+        if (new URL(request.url()).pathname === '/v2-pack/pack.json')
+            catalogueRequests++;
+    });
     await page.goto('/v2/editor');
     await expect(
         page.getByRole('button', {
@@ -50,6 +114,7 @@ test('V2 bundled pack preserves local edits and becomes the base for New pack', 
             exact: true,
         }),
     ).toBeVisible({ timeout: 30_000 });
+    expect(catalogueRequests).toBe(1);
     await page
         .getByRole('button', { name: 'Edit Skyloft', exact: true })
         .click();
@@ -75,6 +140,10 @@ test('V2 bundled pack preserves local edits and becomes the base for New pack', 
             exact: true,
         }),
     ).toBeVisible({ timeout: 30_000 });
+    expect(catalogueRequests).toBe(1);
+    await expect(
+        page.getByTestId('map-stage').getByRole('img'),
+    ).toHaveAttribute('src', /^blob:/);
     await page.evaluate(() => {
         const put = IDBObjectStore.prototype.put;
         IDBObjectStore.prototype.put = function (
@@ -107,6 +176,7 @@ test('V2 bundled pack preserves local edits and becomes the base for New pack', 
         .getByRole('dialog', { name: 'New map pack' })
         .getByRole('button', { name: 'Create pack', exact: true })
         .click();
+    await expect.poll(() => catalogueRequests).toBe(2);
     await expect(
         page.getByRole('button', { name: 'Edit Skyloft', exact: true }),
     ).toBeVisible();
@@ -160,14 +230,27 @@ test('V2 bundled pack import shows reading and completion status', async ({
     const download = new Promise<void>((resolve) => {
         finishDownload = resolve;
     });
-    await page.route(defaultPackAssets, async (route) => {
+    await page.route(defaultPackManifest, async (route) => {
         await download;
         await route.continue();
     });
     await page.goto('/v2/editor');
-    await expect(page.getByRole('status')).toHaveText(
-        'Loading default map pack…',
+    const loading = page.getByRole('status');
+    await expect(loading).toHaveText('Loading default map pack…');
+    const loadingBox = (await loading.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    expect(loadingBox.x + loadingBox.width / 2).toBeCloseTo(
+        viewport.width / 2,
+        0,
     );
+    expect(loadingBox.y + loadingBox.height / 2).toBeCloseTo(
+        viewport.height / 2,
+        0,
+    );
+    const spinner = loading.locator('[aria-hidden=true]');
+    await expect(spinner).not.toHaveCSS('animation-name', 'none');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(spinner).toHaveCSS('animation-name', 'none');
     finishDownload();
     await expect(page.getByLabel('Import pack', { exact: true })).toBeEnabled({
         timeout: 30_000,
@@ -239,7 +322,7 @@ test('V2 bundled markers resize independently of zoom and keep their counts', as
     page,
 }) => {
     await page.setViewportSize({ width: 940, height: 515 });
-    await page.goto('/v2');
+    await page.goto('/v2/editor/preview');
     await page
         .getByRole('combobox', { name: 'Offline preset' })
         .selectOption('all-blades');
@@ -341,7 +424,7 @@ test('V2 bundled short hovers stay beside the marker and inside the viewport', a
     page,
 }) => {
     await page.setViewportSize({ width: 1000, height: 600 });
-    await page.goto('/v2');
+    await page.goto('/v2/editor/preview');
     await page
         .getByRole('combobox', { name: 'Offline preset' })
         .selectOption('all-blades');
@@ -373,8 +456,12 @@ test('V2 bundled short hovers stay beside the marker and inside the viewport', a
     await expect(popup.getByRole('button').first()).toBeVisible();
 });
 
-async function connectV2(page: Page, slot = 'Vegetation Player') {
-    await page.goto('/v2/connect');
+async function connectV2(
+    page: Page,
+    slot = 'Vegetation Player',
+    preview = false,
+) {
+    await page.goto(preview ? '/v2/editor/preview/connect' : '/v2/connect');
     await expect(
         page.getByRole('button', { name: 'Connect', exact: true }),
     ).toBeEnabled();
@@ -384,9 +471,55 @@ async function connectV2(page: Page, slot = 'Vegetation Player') {
     await expect(
         page.getByRole('button', { name: 'Launch New Tracker' }),
     ).toBeEnabled();
-    page.once('dialog', (dialog) => dialog.accept());
-    await page.getByRole('button', { name: 'Launch New Tracker' }).click();
+    const accept = (dialog: Dialog) => dialog.accept();
+    page.on('dialog', accept);
+    try {
+        await page.getByRole('button', { name: 'Launch New Tracker' }).click();
+    } finally {
+        page.off('dialog', accept);
+    }
 }
+
+const connectV2Preview = (page: Page, slot?: string) =>
+    connectV2(page, slot, true);
+
+test('public V2 requires a connection and never shows the editor draft or preview controls', async ({
+    page,
+}) => {
+    await page.goto('/v2');
+    await expect(page).toHaveURL(/\/v2\/connect$/);
+    await expect(page.getByTestId('map-stage')).toHaveCount(0);
+
+    await page.goto('/v2/editor');
+    await page.getByLabel('Map name', { exact: true }).fill('My edited Sky');
+    await expect(
+        page.getByRole('status').filter({ hasText: 'Saved locally' }),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Preview Tracker' }).click();
+    await expect(page).toHaveURL(/\/v2\/editor\/preview$/);
+    await expect(
+        page.getByRole('heading', { name: 'My edited Sky', exact: true }),
+    ).toBeVisible();
+    await expect(
+        page.getByRole('combobox', { name: 'Offline preset' }),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Map Editor' }).click();
+    await expect(page).toHaveURL(/\/v2\/editor$/);
+    await expect(page.getByLabel('Map name', { exact: true })).toHaveValue(
+        'My edited Sky',
+    );
+
+    await connectV2(page);
+    await expect(page).toHaveURL(/\/v2$/);
+    await expect(
+        page.getByRole('heading', { name: 'The Sky', exact: true }),
+    ).toBeVisible();
+    await expect(
+        page.getByRole('combobox', { name: 'Offline preset' }),
+    ).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Map Editor' })).toHaveCount(0);
+    await expect(page.getByText('V2 Preview', { exact: true })).toHaveCount(0);
+});
 
 test('V2 map associations filter, cancel, confirm transfers and undo atomically', async ({
     page,
@@ -749,13 +882,15 @@ test('V2 follows Rust DataStorage on login and notifications without position su
     await expect(tooltip).toContainText('Right-click to jump');
     await follow.click();
     await page.reload();
+    await expect(page).toHaveURL(/\/v2\/connect$/);
+    await connectV2(page, 'Rust Player');
     await expect(follow).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('V2 offline presets are isolated from saved settings and hidden for AP sessions', async ({
     page,
 }) => {
-    await page.goto('/v2');
+    await page.goto('/v2/editor/preview');
     const presets = page.getByRole('combobox', { name: 'Offline preset' });
     await expect(presets).toBeVisible();
     const before = await page.evaluate(() => ({ ...localStorage }));
@@ -776,7 +911,7 @@ test('V2 offline presets are isolated from saved settings and hidden for AP sess
         expect(after[key]).toBe(before[key]);
     }
     await page.setViewportSize({ width: 1280, height: 900 });
-    await connectV2(page);
+    await connectV2Preview(page);
     await expect(presets).toHaveCount(0);
 });
 
@@ -989,12 +1124,13 @@ test('V2 catalogue fills the remaining height down to the placement controls', a
 test('V2 Entrance Player exposes entrances and switches to the shared V1 tools page without moving footer controls', async ({
     page,
 }) => {
-    await connectV2(page, 'Entrance Player');
+    await connectV2Preview(page, 'Entrance Player');
     const entrance = page.getByRole('button', {
         name: 'Entrances',
         exact: true,
     });
     await expect(entrance).toBeVisible();
+    await expect(entrance).toHaveText('Entrances');
     const canvas = page.getByRole('region', {
         name: 'Map: The Sky',
         exact: true,
@@ -1002,6 +1138,39 @@ test('V2 Entrance Player exposes entrances and switches to the shared V1 tools p
     await expect(
         canvas.getByRole('button', { name: 'Entrances', exact: true }),
     ).toBeVisible();
+    const previous = canvas.getByRole('button', { name: 'Previous map' });
+    const title = canvas.getByRole('heading', { name: 'The Sky', exact: true });
+    const entranceBox = (await entrance.boundingBox())!;
+    const titleBox = (await title.boundingBox())!;
+    const canvasBox = (await canvas.boundingBox())!;
+    expect(entranceBox.x).toBeGreaterThan((await previous.boundingBox())!.x);
+    expect(entranceBox.x + entranceBox.width).toBeLessThan(titleBox.x);
+    expect(titleBox.x + titleBox.width / 2).toBeCloseTo(
+        canvasBox.x + canvasBox.width / 2,
+        0,
+    );
+    const viewport = page.viewportSize()!;
+    const fitMap = canvas.getByRole('button', { name: 'Fit map', exact: true });
+    for (const width of [1000, 390]) {
+        await page.setViewportSize({ width, height: viewport.height });
+        const row = await entrance.boundingBox();
+        const last = await fitMap.boundingBox();
+        const heading = await title.boundingBox();
+        const resizedCanvas = (await canvas.boundingBox())!;
+        expect(last!.y + last!.height / 2).toBeCloseTo(
+            row!.y + row!.height / 2,
+            0,
+        );
+        expect(row!.x + row!.width).toBeLessThan(heading!.x);
+        expect(heading!.x + heading!.width).toBeLessThan(last!.x);
+        expect(heading!.x + heading!.width / 2).toBeCloseTo(
+            resizedCanvas.x + resizedCanvas.width / 2,
+            0,
+        );
+        if (width === 390)
+            await expect(entrance.getByText('Entrances')).toBeHidden();
+    }
+    await page.setViewportSize(viewport);
     await entrance.click();
     const dialog = page.getByRole('dialog', { name: 'Entrances', exact: true });
     await expect(dialog.getByPlaceholder('Search exits')).toBeVisible();
@@ -1128,9 +1297,6 @@ test('V2 editor initially fits six maps, compacts controls and dims its sticky h
     await expect(
         list.getByRole('button', { name: 'Edit Map 7', exact: true }),
     ).not.toBeInViewport({ ratio: 1 });
-    const initial = await page
-        .getByRole('separator', { name: 'Resize maps and check catalogue' })
-        .getAttribute('aria-valuenow');
     await page
         .getByLabel('Select check or link')
         .selectOption({ label: 'Test group' });
@@ -1203,17 +1369,19 @@ test('V2 editor initially fits six maps, compacts controls and dims its sticky h
         page.getByRole('status').filter({ hasText: 'Saved locally' }),
     ).toBeVisible();
     await page.reload();
+    for (let i = 1; i <= 6; i++)
+        await expect(
+            list.getByRole('button', { name: `Edit Map ${i}`, exact: true }),
+        ).toBeInViewport({ ratio: 1 });
     await expect(
-        page.getByRole('separator', {
-            name: 'Resize maps and check catalogue',
-        }),
-    ).toHaveAttribute('aria-valuenow', initial!);
+        list.getByRole('button', { name: 'Edit Map 7', exact: true }),
+    ).not.toBeInViewport({ ratio: 1 });
 });
 
 test('V2 reuses the compact V1 counters and keeps hover notes close to their title', async ({
     page,
 }) => {
-    await connectV2(page);
+    await connectV2Preview(page);
     await page.getByRole('link', { name: 'Map Editor', exact: true }).click();
     await page
         .getByRole('button', { name: 'Edit Skyloft', exact: true })
@@ -1284,7 +1452,6 @@ test('V2 footer connects to AP and tools expose session, state files, diagnostic
         name: 'Tracker navigation',
         exact: true,
     });
-    await footer.getByRole('link', { name: 'Connect', exact: true }).click();
     await expect(page).toHaveURL(/\/v2\/connect$/);
     await expect(
         page.getByRole('button', { name: 'Connect', exact: true }),
@@ -1611,7 +1778,7 @@ test('V2 editor selection distinguishes background clicks from panning and separ
 test('V2 group hover titles are optional and keep the V1 default', async ({
     page,
 }) => {
-    await connectV2(page);
+    await connectV2Preview(page);
     await marker(page, 'Skyloft').click();
     await marker(page, 'Central Skyloft').hover();
     const popup = page.getByRole('dialog', {
@@ -1814,7 +1981,7 @@ test('V2 panel splitters persist and placement notices do not move the map', asy
 test('V2 repeat placements share check state and link colours match their contents', async ({
     page,
 }) => {
-    await connectV2(page);
+    await connectV2Preview(page);
     await page.getByRole('link', { name: 'Map Editor' }).click();
     const dump = load(fs.readFileSync('testData/sshd-dump.yaml', 'utf8')) as {
         checks: Record<string, { short_name: string }>;
@@ -2526,11 +2693,11 @@ test('V2 editor extracts one selected group and creates a sub-map from only sele
     expect(new Set(refs).size).toBe(refs.length);
 });
 
-test('V2 editor associates searchable game exits and map arrivals, and manual entrance changes update navigation and hover checks', async ({
+test('V2 keeps map browsing and hover checks vanilla while following shuffled doors separately', async ({
     page,
 }) => {
     test.setTimeout(60_000);
-    await connectV2(page, 'Entrance Player');
+    await connectV2Preview(page, 'Entrance Player');
     await page.getByRole('link', { name: 'Map Editor' }).click();
     const { pack, exit, arrivalA, arrivalB } = manualEntranceFixture();
     await importManualEntranceFixture(page, pack);
@@ -2658,7 +2825,15 @@ test('V2 editor associates searchable game exits and map arrivals, and manual en
             .getByRole('dialog', { name: 'Dungeon Door', exact: true })
             .getByLabel('Entrance connection', { exact: true }),
     ).toContainText('Destination not mapped in Entrances');
-    await door.click();
+    await expect(
+        page.getByRole('button', {
+            name: 'Go to shuffled destination',
+            exact: true,
+        }),
+    ).toHaveCount(0);
+    await page
+        .getByRole('button', { name: 'Edit entrance connection', exact: true })
+        .click();
     const dialog = page.getByRole('dialog', { name: 'Entrances', exact: true });
     await expect(dialog.getByPlaceholder('Search exits')).toHaveValue(
         'Skyview Temple (via Deep Woods)',
@@ -2707,17 +2882,26 @@ test('V2 editor associates searchable game exits and map arrivals, and manual en
     await marker(page, 'Dungeon Door').hover();
     await expect(
         popup.getByRole('button', {
-            name: 'Upper Skyloft - Ring Knight Academy Bell',
+            name: 'Central Skyloft - Sign 1',
             exact: true,
         }),
     ).toBeVisible();
-    await page.keyboard.press('Escape');
-    await marker(page, 'Dungeon Door').click();
+    await popup
+        .getByRole('button', {
+            name: 'Go to shuffled destination',
+            exact: true,
+        })
+        .click();
     await expect(
         page.getByRole('region', {
             name: 'Map: Earth Temple Map',
             exact: true,
         }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'World map', exact: true }).click();
+    await marker(page, 'Dungeon Door').click();
+    await expect(
+        page.getByRole('region', { name: 'Map: Skyview Map', exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'World map', exact: true }).click();
     await marker(page, 'Dungeon Door').hover();
@@ -2757,11 +2941,9 @@ test('V2 editor associates searchable game exits and map arrivals, and manual en
     await page.getByRole('option', { name: 'Reset', exact: true }).click();
     await page.keyboard.press('Escape');
     await marker(page, 'Dungeon Door').click();
-    await expect(dialog).toBeVisible();
     await expect(
-        page.locator('section[aria-label="Map: Door Map"]'),
+        page.getByRole('region', { name: 'Map: Skyview Map', exact: true }),
     ).toBeVisible();
-    await page.keyboard.press('Escape');
     await page.getByRole('link', { name: 'Map Editor' }).click();
     await page
         .getByLabel('Import pack', { exact: true })
@@ -2775,16 +2957,17 @@ test('V2 editor associates searchable game exits and map arrivals, and manual en
         page.getByLabel('Link destination map', { exact: true }),
     ).toHaveValue('skyview');
     await page.getByRole('link', { name: 'Preview Tracker' }).click();
+    await page.getByRole('button', { name: 'World map', exact: true }).click();
     await marker(page, 'Dungeon Door').click();
     await expect(
         page.getByRole('region', { name: 'Map: Skyview Map', exact: true }),
     ).toBeVisible();
 });
 
-test('V2 game links keep vanilla routing without ER and require an assigned arrival map', async ({
+test('V2 map links prefer the vanilla arrival map and fall back to their authored destination', async ({
     page,
 }) => {
-    await connectV2(page);
+    await connectV2Preview(page);
     await page.getByRole('link', { name: 'Map Editor' }).click();
     const { pack, exit, arrivalA } = manualEntranceFixture();
     Object.assign(pack.maps[0].markers[0], {
@@ -2811,12 +2994,11 @@ test('V2 game links keep vanilla routing without ER and require an assigned arri
     await page.keyboard.press('Escape');
     await marker(page, 'Dungeon Door').click();
     await expect(
-        page.getByRole('dialog', { name: 'Entrances', exact: true }),
+        page.getByRole('region', {
+            name: 'Map: Earth Temple Map',
+            exact: true,
+        }),
     ).toBeVisible();
-    await expect(
-        page.locator('section[aria-label="Map: Door Map"]'),
-    ).toBeVisible();
-    await page.keyboard.press('Escape');
     await page.getByRole('link', { name: 'Map Editor' }).click();
     await page
         .getByRole('button', { name: 'Edit Skyview Map', exact: true })
@@ -2872,6 +3054,7 @@ test('V2 game links keep vanilla routing without ER and require an assigned arri
         'Skyview Map',
     );
     await page.getByRole('link', { name: 'Preview Tracker' }).click();
+    await page.getByRole('button', { name: 'World map', exact: true }).click();
     await marker(page, 'Dungeon Door').click();
     await expect(
         page.getByRole('region', { name: 'Map: Skyview Map', exact: true }),
@@ -2924,7 +3107,7 @@ test('V2 optional player following handles absent telemetry, real movement, manu
     await expect(
         page.getByRole('region', { name: 'Map: Faron Province', exact: true }),
     ).toBeVisible();
-    await page.reload();
+    await page.goto('/v2/editor/preview');
     await expect(follow).toHaveAttribute('aria-pressed', 'true');
     await follow.hover();
     await expect(page.getByRole('tooltip')).toContainText(
@@ -2935,7 +3118,7 @@ test('V2 optional player following handles absent telemetry, real movement, manu
 test('V2 editor exports stage rules and player following prefers specific rules without guessing ambiguous maps', async ({
     page,
 }) => {
-    await connectV2(page);
+    await connectV2Preview(page);
     await page.getByRole('link', { name: 'Map Editor' }).click();
     const { pack } = manualEntranceFixture();
     await importManualEntranceFixture(page, pack);
@@ -3018,10 +3201,202 @@ test('V2 editor exports stage rules and player following prefers specific rules 
     ).toContainText('Map: ambiguous');
 });
 
+test('V2 applies the Rust spawn and stored and live entrance discoveries without replacing manual choices', async ({
+    page,
+}, info) => {
+    const slot = `Rust Entrance Player ${info.repeatEachIndex}-${info.retry}`;
+    await connectV2Preview(page, slot);
+    await page.getByRole('link', { name: 'Map Editor' }).click();
+    const { pack, exit, arrivalA, arrivalB } = manualEntranceFixture();
+    Object.assign(pack.maps[0].markers[0], {
+        exitId: exit,
+        navigation: undefined,
+    });
+    pack.maps[1].entranceIds.push(arrivalA);
+    pack.maps[2].entranceIds.push(arrivalB);
+    await importManualEntranceFixture(page, pack);
+    await page.getByRole('link', { name: 'Preview Tracker' }).click();
+    await marker(page, 'Dungeon Door').hover();
+    const popup = page.getByRole('dialog', {
+        name: 'Dungeon Door',
+        exact: true,
+    });
+    const connection = popup.getByLabel('Entrance connection', { exact: true });
+    await expect(connection).toContainText('Earth Temple Map');
+    await popup
+        .getByRole('button', { name: 'Edit entrance connection', exact: true })
+        .click();
+    const dialog = page.getByRole('dialog', { name: 'Entrances', exact: true });
+    const doorDestination = dialog.getByRole('combobox', {
+        name: 'Deep Woods -> Skyview Temple',
+        exact: true,
+    });
+    const override = dialog.getByRole('button', {
+        name: 'Override automatic destination',
+        exact: true,
+    });
+    await expect(doorDestination).toHaveCount(0);
+    await expect(dialog).toHaveCSS('opacity', '1');
+    const goTo = dialog.getByRole('button', { name: 'Go to', exact: true });
+    const goToBox = (await goTo.boundingBox())!;
+    const overrideBox = (await override.boundingBox())!;
+    const destinationBox = (await dialog
+        .getByTestId('entrance-destination')
+        .boundingBox())!;
+    expect(overrideBox.width).toBe(goToBox.width);
+    for (const box of [overrideBox, goToBox]) {
+        expect(box.height).toBeCloseTo(destinationBox.height, 0);
+        expect(box.y).toBeCloseTo(destinationBox.y, 0);
+    }
+    const clearBox = (await dialog
+        .getByRole('button', { name: 'Clear Filters' })
+        .boundingBox())!;
+    for (const name of ['Search exits', 'Search entrances']) {
+        const box = (await dialog.getByPlaceholder(name).boundingBox())!;
+        expect(box.height).toBeCloseTo(clearBox.height, 0);
+        expect(box.y).toBeCloseTo(clearBox.y, 0);
+    }
+    await override.hover();
+    await expect(page.getByRole('tooltip')).toHaveText(
+        'Override automatic destination',
+    );
+    await override.click();
+    await expect(doorDestination).toBeEnabled();
+    await dialog.getByRole('button', { name: 'Cancel override' }).click();
+    await expect(doorDestination).toHaveCount(0);
+    await override.click();
+    await doorDestination.fill('Skyview Temple');
+    await page
+        .getByRole('option', {
+            name: 'Deep Woods -> Skyview Temple',
+            exact: true,
+        })
+        .click();
+    await expect(dialog.getByText('Manual', { exact: true })).toHaveCount(0);
+    await expect(
+        dialog.getByRole('button', { name: 'Restore automatic destination' }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await page
+        .getByRole('button', { name: 'Server & Tools', exact: true })
+        .click();
+    await page.getByRole('button', { name: 'Debug Off', exact: true }).click();
+    const diagnostics = page.getByRole('region', {
+        name: 'Player tracking diagnostics',
+        exact: true,
+    });
+    await expect(diagnostics).toContainText(
+        "Link's Spawn -> Knight Academy => Great Tree Interior Underwater -> Faron WoodsAlready mapped",
+    );
+    await expect(diagnostics).toContainText('Rust entrance discoveries: 1');
+    await page
+        .getByPlaceholder('Enter a command here')
+        .fill('!demo-auto-entrance');
+    await page.getByPlaceholder('Enter a command here').press('Enter');
+    await expect(diagnostics).toContainText('Rust entrance discoveries: 3');
+    await expect(diagnostics).toContainText(
+        'Top of LMF -> LMF First Room => Top of LMF -> LMF First RoomAlready mapped',
+    );
+    await expect(diagnostics).toContainText('Conflict with current mapping');
+    await expect(diagnostics).toContainText('Unrecognized connection');
+    const reportDownload = page.waitForEvent('download');
+    await page
+        .getByRole('button', { name: 'AP Server Data', exact: true })
+        .click();
+    const report = JSON.parse(
+        fs.readFileSync((await (await reportDownload).path())!, 'utf8'),
+    );
+    const diagnostic = report.trackerDiagnostic;
+    expect(diagnostic.entranceMappingHistory).toEqual(
+        expect.arrayContaining([
+            expect.objectContaining({
+                source: 'rust-spawn',
+                previous: null,
+                at: expect.any(String),
+            }),
+            expect.objectContaining({
+                source: 'rust-discovery',
+                exit,
+                previous: null,
+                next: arrivalB,
+            }),
+            expect.objectContaining({
+                source: 'manual',
+                exit,
+                previous: arrivalB,
+                next: arrivalA,
+            }),
+        ]),
+    );
+    expect(diagnostic.rustEntranceDecisions).toEqual(
+        expect.arrayContaining([
+            expect.objectContaining({
+                mapping: { exit, entrance: arrivalB },
+                status: 'Conflict with current mapping',
+            }),
+            expect.objectContaining({
+                raw: { exit: 'unnamed:F100:0:1', entrance: 'unnamed:D100:0:0' },
+                status: 'Unrecognized connection',
+            }),
+        ]),
+    );
+    expect(report.trackerState.state.mappedExits[exit]).toBe(arrivalA);
+    expect(report.trackerState.state.automaticEntranceMappings[exit]).toBe(
+        arrivalB,
+    );
+    expect(diagnostic.effectiveEntranceMappings[exit].arrivalId).toBe(arrivalA);
+    expect(diagnostic.navigation).toMatchObject({
+        visibleMapId: pack.maps[0].id,
+        followPlayer: {
+            enabled: true,
+            paused: false,
+            match: { reason: 'waiting' },
+        },
+        pack: { name: pack.name },
+    });
+    expect(diagnostic.navigation.pack.maps[0].links[0]).toMatchObject({
+        exitId: exit,
+        arrivalId: arrivalA,
+        resolvedMapId: pack.maps[1].id,
+    });
+    expect(diagnostic.navigation.pack).not.toHaveProperty('images');
+    await page.getByRole('button', { name: 'Tracker', exact: true }).click();
+    await marker(page, 'Dungeon Door').hover();
+    await expect(connection).toContainText('Skyview Map');
+    await popup
+        .getByRole('button', { name: 'Edit entrance connection', exact: true })
+        .click();
+    await dialog
+        .getByRole('button', { name: 'Restore automatic destination' })
+        .click();
+    await expect(doorDestination).toHaveCount(0);
+    await expect(dialog.getByText('Manual', { exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await marker(page, 'Dungeon Door').hover();
+    await expect(connection).toContainText('Earth Temple Map');
+
+    await connectV2Preview(page, slot);
+    await marker(page, 'Dungeon Door').hover();
+    await expect(connection).toContainText('Earth Temple Map');
+    await page
+        .getByRole('button', { name: 'Server & Tools', exact: true })
+        .click();
+    const debugOff = page.getByRole('button', {
+        name: 'Debug Off',
+        exact: true,
+    });
+    if (await debugOff.count()) await debugOff.click();
+    await expect(diagnostics).toContainText('Rust entrance discoveries: 3');
+    await expect(diagnostics).toContainText(
+        'Top of LMF -> LMF First Room => Top of LMF -> LMF First RoomAlready mapped',
+    );
+});
+
 test('V2 entrance discoveries are reviewed before application and never overwrite a manual mapping', async ({
     page,
 }) => {
-    await connectV2(page, 'Entrance Player');
+    await connectV2Preview(page, 'Entrance Player');
     await page.getByRole('link', { name: 'Map Editor' }).click();
     const { pack, exit, arrivalA, arrivalB } = manualEntranceFixture();
     Object.assign(pack.maps[0].markers[0], {
@@ -3061,6 +3436,12 @@ test('V2 entrance discoveries are reviewed before application and never overwrit
         .getByRole('button', { name: 'Edit entrance connection', exact: true })
         .click();
     const dialog = page.getByRole('dialog', { name: 'Entrances', exact: true });
+    await dialog
+        .getByRole('button', {
+            name: 'Override automatic destination',
+            exact: true,
+        })
+        .click();
     await dialog
         .getByRole('combobox', {
             name: 'Deep Woods -> Skyview Temple',
@@ -3170,7 +3551,7 @@ test('V2 editor selects and clears filtered group members with compact aligned c
 test('V2 reuses V1 dungeon controls and right-click navigation follows authored dungeon placements', async ({
     page,
 }) => {
-    await connectV2(page);
+    await connectV2Preview(page);
     const dungeons = page.getByRole('region', {
         name: 'Dungeons',
         exact: true,
@@ -3892,7 +4273,7 @@ test('V2 catalogue selects and places all matches above 1000 and round-trips the
     ).toBeVisible();
 });
 
-for (const route of ['/v2', '/v2/editor']) {
+for (const route of ['/v2/editor/preview', '/v2/editor']) {
     test(`V2 wheel zoom keeps the map point under the cursor on ${route}`, async ({
         page,
     }) => {

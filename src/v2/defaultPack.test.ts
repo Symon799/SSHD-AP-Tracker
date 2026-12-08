@@ -3,7 +3,10 @@ import fs from 'node:fs';
 import { expect, it } from 'vitest';
 import { parseLogic } from '../logic/Logic';
 import type { RawLogic } from '../logic/UpstreamTypes';
-import { applyDefaultPackEntrances } from './defaultPackEntrances';
+import {
+    applyDefaultPackEntrances,
+    skyloftArrivalFallbacks,
+} from './defaultPackEntrances';
 import { applyDefaultMapHierarchy } from './defaultPackHierarchy';
 import {
     applyDefaultTrackingRules,
@@ -145,8 +148,16 @@ it('ships all three surface provinces alongside the Sky and Skyloft maps', () =>
     const arrivals = routed.maps.flatMap((m) => m.entranceIds);
     expect(links).toHaveLength(74);
     expect(new Set(links.map((marker) => marker.exitId)).size).toBe(74);
-    expect(arrivals).toHaveLength(177);
+    expect(arrivals).toHaveLength(187);
+    expect(new Set(arrivals).size).toBe(187);
     expect(arrivals.every((id) => areaGraph.entrances[id])).toBe(true);
+    for (const house of skyloftArrivalFallbacks) {
+        const ids = Object.keys(areaGraph.entrances).filter((id) =>
+            areaGraph.entrances[id].short_name.endsWith(` -> ${house}`),
+        );
+        expect(ids).toHaveLength(1);
+        expect(map('Skyloft').entranceIds).toContain(ids[0]);
+    }
     for (const [name, count] of [
         ['Bamboo Island', 2],
         ['Isle of Songs', 2],

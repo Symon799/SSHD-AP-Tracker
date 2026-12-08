@@ -2,6 +2,7 @@ import clsx from 'clsx';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector, useStore } from 'react-redux';
 import { Link, Navigate } from 'react-router-dom';
+import { ControlTooltip, TooltipButton } from './additionalComponents/Tooltip';
 import {
     formatRequiredDungeonsDebugSummary,
     mergeApInventoryWithSeedItems,
@@ -11,7 +12,10 @@ import {
     useApConnectionStatus,
     useApConnectionStatusString,
     useApRequiredDungeonDiagnostic,
+    useIsApConnected,
+    useTrackerTelemetry,
 } from './archipelago/ClientHooks';
+import { rustEntranceCandidates } from './archipelago/entranceConnections';
 import { buildSshdApLocationResolver } from './archipelago/locationMapping';
 import CustomizationModal from './customization/CustomizationModal';
 import {
@@ -48,11 +52,13 @@ import type { RootState } from './store/Store';
 import { MakeTooltipsAvailable } from './tooltips/TooltipHooks';
 import styles from './Tracker.module.css';
 import {
+    entrancePoolsSelector,
     exitsByIdSelector,
     hasManualEntranceMappingSelector,
     totalCountersSelector,
 } from './tracker/Selectors';
 import {
+    mapEntrance,
     replaceItemCounts,
     // clickDungeonName,
     setApGratitudeCrystalCounts,
@@ -62,6 +68,8 @@ import {
     type TrackerState,
 } from './tracker/Slice';
 import { useTrackerInterfaceReducer } from './tracker/TrackerInterfaceReducer';
+import { reviewRustDiscovery } from './v2/entranceDiscoveries';
+import type { V2NavigationDiagnostic } from './v2/navigationDiagnostic';
 // import { requiredDungeonsSelector } from './tracker/Selectors';
 // import type { RegularDungeon } from './logic/Locations';
 
@@ -139,6 +147,8 @@ export function TrackerContents({
     const dispatch = useDispatch();
     const store = useStore<RootState>();
     const clientManager = useContext(ClientManagerContext);
+    const connected = useIsApConnected();
+    const { rustSpawn, rustDiscoveries } = useTrackerTelemetry();
     const autoRegionLoadingRef = useRef(autoRegionLoading);
     autoRegionLoadingRef.current = autoRegionLoading;
     const entranceRandomizerEnabled =
@@ -160,6 +170,51 @@ export function TrackerContents({
     }>({
         locations: new Set(),
     });
+    useEffect(() => {
+        if (
+            !syncArchipelago ||
+            !connected ||
+            (!rustSpawn && !rustDiscoveries?.length)
+        )
+            return;
+        const candidates = rustEntranceCandidates(areaGraph, {
+            rustSpawn,
+            rustDiscoveries,
+        });
+        const mappings = candidates.flatMap(({ mapping }) =>
+            mapping ? [mapping] : [],
+        );
+        for (const { mapping: entry, kind } of candidates) {
+            if (!entry) continue;
+            const state = store.getState();
+            if (
+                reviewRustDiscovery(
+                    entry,
+                    mappings,
+                    exitsByIdSelector(state),
+                    entrancePoolsSelector(state),
+                    areaGraph,
+                ) === 'Ready'
+            ) {
+                dispatch(
+                    mapEntrance({
+                        from: entry.exit,
+                        to: entry.entrance,
+                        source:
+                            kind === 'spawn' ? 'rust-spawn' : 'rust-discovery',
+                    }),
+                );
+            }
+        }
+    }, [
+        areaGraph,
+        connected,
+        dispatch,
+        rustDiscoveries,
+        rustSpawn,
+        store,
+        syncArchipelago,
+    ]);
     // const reqDungeons = useSelector(requiredDungeonsSelector);
 
     // Configure the AP client for auto-tracking
@@ -302,18 +357,18 @@ export function TrackerContents({
                         }
                         mapOverlayContent={
                             entranceRandomizerEnabled ? (
-                                <button
+                                <TooltipButton
                                     type="button"
                                     className={`${styles.entranceOverlayButton} tracker-button`}
                                     onClick={() => setShowEntranceDialog(true)}
                                     aria-label="Open Entrances"
-                                    title="Entrances"
+                                    tooltip="Entrances"
                                 >
                                     <i
                                         className="fas fa-door-open"
                                         aria-hidden="true"
                                     />
-                                </button>
+                                </TooltipButton>
                             ) : undefined
                         }
                         interfaceDispatch={trackerInterfaceDispatch}
@@ -325,6 +380,7 @@ export function TrackerContents({
                 open={showEntranceDialog}
                 onOpenChange={setShowEntranceDialog}
                 onGoToExit={goToEntrance}
+                syncArchipelago={syncArchipelago}
             />
         </>
     );
@@ -337,6 +393,7 @@ export function TrackerToolsView({
     extraContent,
     scrollableSections = false,
     showMapLayoutExport = true,
+    getNavigationDiagnostic,
 }: {
     closeTools?: () => void;
     openCustomization: () => void;
@@ -344,6 +401,7 @@ export function TrackerToolsView({
     extraContent?: React.ReactNode;
     scrollableSections?: boolean;
     showMapLayoutExport?: boolean;
+    getNavigationDiagnostic?: () => V2NavigationDiagnostic;
 }) {
     const dispatch = useDispatch();
     const debugMode = useSelector(debugModeSelector);
@@ -398,7 +456,11 @@ export function TrackerToolsView({
                         {debugMode && (
                             <>
                                 <ExportUtSnapshotButton />
-                                <ExportApServerDataButton />
+                                <ExportApServerDataButton
+                                    getNavigationDiagnostic={
+                                        getNavigationDiagnostic
+                                    }
+                                />
                             </>
                         )}
                         {showMapLayoutExport && ENABLE_MAP_LAYOUT_DEBUG && (
@@ -492,27 +554,29 @@ function TrackerFooterNav({ openTools }: { openTools: () => void }) {
     return (
         <FooterStatusBlock
             primaryAction={
-                <button
+                <TooltipButton
                     type="button"
                     className={`${styles.iconButton} tracker-button`}
                     onClick={openTools}
                     aria-label="Open Server and Tools"
-                    title="Server & Tools"
+                    tooltip="Server & Tools"
+                    tooltipPlacement="top"
                 >
                     ⚙
-                </button>
+                </TooltipButton>
             }
             secondaryAction={
-                <Link
-                    to="/"
-                    className={`${styles.footerLinkReset} ${styles.footerIconLink}`}
-                    aria-label="Connect"
-                    title="Connect"
-                >
-                    <div className={`${styles.iconButton} tracker-button`}>
-                        🔌
-                    </div>
-                </Link>
+                <ControlTooltip content="Connect" placement="top">
+                    <Link
+                        to="/"
+                        className={`${styles.footerLinkReset} ${styles.footerIconLink}`}
+                        aria-label="Connect"
+                    >
+                        <div className={`${styles.iconButton} tracker-button`}>
+                            🔌
+                        </div>
+                    </Link>
+                </ControlTooltip>
             }
         />
     );
@@ -522,27 +586,29 @@ function ToolsFooterNav({ closeTools }: { closeTools: () => void }) {
     return (
         <FooterStatusBlock
             primaryAction={
-                <button
+                <TooltipButton
                     type="button"
                     className={`${styles.iconButton} tracker-button`}
                     onClick={closeTools}
                     aria-label="Tracker"
-                    title="Tracker"
+                    tooltip="Tracker"
+                    tooltipPlacement="top"
                 >
                     ▣
-                </button>
+                </TooltipButton>
             }
             secondaryAction={
-                <Link
-                    to="/"
-                    className={`${styles.footerLinkReset} ${styles.footerIconLink}`}
-                    aria-label="Connect"
-                    title="Connect"
-                >
-                    <div className={`${styles.iconButton} tracker-button`}>
-                        🔌
-                    </div>
-                </Link>
+                <ControlTooltip content="Connect" placement="top">
+                    <Link
+                        to="/"
+                        className={`${styles.footerLinkReset} ${styles.footerIconLink}`}
+                        aria-label="Connect"
+                    >
+                        <div className={`${styles.iconButton} tracker-button`}>
+                            🔌
+                        </div>
+                    </Link>
+                </ControlTooltip>
             }
         />
     );

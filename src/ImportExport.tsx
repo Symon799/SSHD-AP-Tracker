@@ -4,17 +4,23 @@ import type {
     ApSnapshotArchipelagoData,
 } from './archipelago/Archipelago';
 import { ClientManagerContext } from './archipelago/ClientHooks';
+import { rustEntranceCandidates } from './archipelago/entranceConnections';
+import type { TelemetrySnapshot } from './archipelago/TrackerTelemetry';
 import { logicSelector } from './logic/Selectors';
 import { type ThunkResult, useAppDispatch } from './store/Store';
 import {
     apCountedCheckIdsSelector,
     areasSelector,
     checkSelector,
+    entrancePoolsSelector,
+    exitsByIdSelector,
     getRequirementLogicalStateSelector,
     totalCountersSelector,
     totalGratitudeCrystalsSelector,
 } from './tracker/Selectors';
 import { loadTracker, type TrackerState } from './tracker/Slice';
+import { reviewRustDiscovery } from './v2/entranceDiscoveries';
+import type { V2NavigationDiagnostic } from './v2/navigationDiagnostic';
 
 const snapshotFocusChecks = [
     "Farore's Silent Realm - Collect all Tears Reward",
@@ -38,6 +44,7 @@ export type SavedTrackerState = Pick<
     | 'manualInventoryOverrides'
     | 'inventoryOverrideDeltas'
     | 'mappedExits'
+    | 'automaticEntranceMappings'
     | 'requiredDungeons'
     | 'apRequiredDungeons'
     | 'manualRequiredDungeonOverrides'
@@ -64,6 +71,7 @@ function pickSavedTrackerState(state: TrackerState): SavedTrackerState {
         manualInventoryOverrides: state.manualInventoryOverrides,
         inventoryOverrideDeltas: state.inventoryOverrideDeltas,
         mappedExits: state.mappedExits,
+        automaticEntranceMappings: state.automaticEntranceMappings,
         requiredDungeons: state.requiredDungeons,
         apRequiredDungeons: state.apRequiredDungeons,
         manualRequiredDungeonOverrides: state.manualRequiredDungeonOverrides,
@@ -386,16 +394,62 @@ function doExportUtSnapshot(
     };
 }
 
-function doExportApServerData(exportData: ApServerDataExport): ThunkResult {
+function doExportApServerData(
+    exportData: ApServerDataExport,
+    telemetry: TelemetrySnapshot,
+    navigation?: V2NavigationDiagnostic,
+): ThunkResult {
     return (_dispatch, getState) => {
+        const state = getState();
+        const graph = logicSelector(state).areaGraph;
+        const exits = exitsByIdSelector(state);
+        const pools = entrancePoolsSelector(state);
+        const candidates = rustEntranceCandidates(graph, telemetry);
+        const mappings = candidates.flatMap(({ mapping }) =>
+            mapping ? [mapping] : [],
+        );
         downloadJson(
             `SSHD-AP-Server-Data-${exportData.generatedAt.replaceAll(':', '-')}.json`,
             {
                 ...exportData,
                 trackerState: makeTrackerStateExport(
-                    getState().tracker,
+                    state.tracker,
                     exportData.generatedAt,
                 ),
+                trackerDiagnostic: {
+                    schemaVersion: 1,
+                    telemetry,
+                    navigation: navigation ?? { version: 1 },
+                    entranceMappingHistory:
+                        state.tracker.entranceMappingHistory ?? [],
+                    rustEntranceDecisions: candidates.map((entry) => ({
+                        ...entry,
+                        status: entry.mapping
+                            ? reviewRustDiscovery(
+                                  entry.mapping,
+                                  mappings,
+                                  exits,
+                                  pools,
+                                  graph,
+                              )
+                            : 'Unrecognized connection',
+                    })),
+                    effectiveEntranceMappings: Object.fromEntries(
+                        Object.entries(exits)
+                            .filter(
+                                ([, exit]) =>
+                                    exit.rule.type !== 'vanilla' &&
+                                    exit.entrance,
+                            )
+                            .map(([id, exit]) => [
+                                id,
+                                {
+                                    arrivalId: exit.entrance!.id,
+                                    rule: exit.rule.type,
+                                },
+                            ]),
+                    ),
+                },
             },
         );
     };
@@ -480,15 +534,25 @@ export function ExportUtSnapshotButton() {
     );
 }
 
-export function ExportApServerDataButton() {
+export function ExportApServerDataButton({
+    getNavigationDiagnostic,
+}: {
+    getNavigationDiagnostic?: () => V2NavigationDiagnostic;
+}) {
     const dispatch = useAppDispatch();
     const clientManager = useContext(ClientManagerContext);
     const onClick = useCallback(() => {
         if (!clientManager) {
             return;
         }
-        dispatch(doExportApServerData(clientManager.getApServerDataExport()));
-    }, [clientManager, dispatch]);
+        dispatch(
+            doExportApServerData(
+                clientManager.getApServerDataExport(),
+                clientManager.trackerTelemetry.getSnapshot(),
+                getNavigationDiagnostic?.(),
+            ),
+        );
+    }, [clientManager, dispatch, getNavigationDiagnostic]);
 
     return (
         <button type="button" className="tracker-button" onClick={onClick}>

@@ -415,3 +415,14 @@ export function linkDestination(
           )?.id
         : link.targetMapId;
 }
+
+export function mapLinkBrowseDestination(
+    link: MapLink,
+    pack: MapPack,
+    vanillaConnections: Record<string, string>,
+): string | undefined {
+    const vanillaArrival = link.exitId
+        ? vanillaConnections[link.exitId]
+        : undefined;
+    return linkDestination(link, pack, vanillaArrival) ?? link.targetMapId;
+}

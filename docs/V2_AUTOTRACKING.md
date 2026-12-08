@@ -26,11 +26,51 @@ subscribed. The earlier proposed Bounced adapter below remains supported.
 - Repeated messages about the same location do not interrupt manual browsing.
   Re-enabling Follow resumes the latest valid location.
 - The entrance menu pauses following while open; the editor never follows.
-- Discovery reception is an inbox only. Tools / Debug offers explicit application
-  of compatible new choices. It preserves existing mappings and rejects wrong
-  pools, read-only choices, used arrivals and conflicts. No auto-apply toggle.
+- The older Bounced protocol remains an inbox with an explicit Apply button.
+  The published Rust DataStorage protocol applies compatible choices automatically.
 - Existing checks/items, manual entrances and old packs continue working.
 - No artwork, player coordinates or inferred dungeon floors were added.
+
+## Published Rust Entrance Data
+
+Continuous `76ad7c0` publishes the original connection strings, not display
+names. Both tracker versions read `slot_data.entrance_start_spawn` at login and
+subscribe to `sshd_rs_{seed}_{slot_name}_entrance_start_spawn` (string) and
+`sshd_rs_{seed}_{slot_name}_entrance_discoveries` (exit-to-arrival JSON object).
+The saved discovery object is also requested at login. Blank values on older
+seeds do not prevent manual mapping. The real protocol is separate from the
+proposed Bounced protocol below.
+
+Only recognized, compatible choices are applied. Manual choices and conflicting
+coupled returns are preserved. Unknown `unnamed:` records stay visible in V2
+Debug and do not alter the route. AP Server Data includes the tracked keys.
+Automatically assigned destinations are protected in the shared Entrances menu.
+Use **Override automatic destination** to unlock the grayed-out destination.
+**Restore automatic destination** rechecks the
+original route against the current mappings and applies it without reconnecting.
+No map marker is required for a discovery to update check reachability; a
+physical link needs an authored exit binding and its arrival needs a map to
+offer **Go to shuffled destination**. Ordinary clicks and hover check previews
+follow the vanilla map (or the authored fallback), regardless of the seed.
+The **Entrances** menu can still navigate known in-game routes directly.
+The tracker does not infer a province landing from later
+statue visits. Verify reconnect, coupled and decoupled entrances, and province
+landings on an actual seed generated and patched with this Continuous build.
+
+## Debug report
+
+Export **AP Server Data** from **Server & Tools** with Debug enabled, immediately
+after a problem. The JSON includes the last received telemetry, each Rust entry
+and its current validation decision, effective entrance mappings (including
+inferred returns), and the last 256 actual assignment changes with timestamps,
+before/after IDs, and their source. A new tracker starts a new history. Import
+State restores the saved tracker state, not the debug history.
+
+V2 also includes the displayed map, Follow Player state and map-match result,
+and the active pack's navigation data: map IDs and names, location rules,
+arrival bindings, links and both their browse and in-game destinations. It excludes images and check
+placements. Include the transition or marker that reproduced the issue when
+sharing the report privately.
 
 ## For Lehonno
 
@@ -142,11 +182,10 @@ update the inbox only. Unknown IDs cannot grant logic access. Agree shared stabl
 identifiers or an explicit translation table with Wesley; do not guess from names.
 The current draft expects the tracker's exact internal door IDs.
 
-For production, prefer persisted per-player discoveries with change notifications.
-AP data-storage snapshot reception is not connected to this adapter yet: agree
-the key, schema and reconnect rules first. Do not publish undiscovered connections.
+The production Rust protocol above uses separate DataStorage keys. Do not
+publish undiscovered connections.
 
-## Messages For Wesley
+## Historical Requests To Wesley
 
 ### Player Location
 
@@ -166,9 +205,6 @@ work, so we can build on those once the data format is agreed.
 
 ## Remaining Work
 
-1. Agree protocol, IDs, ordering and saved-snapshot transport with Wesley.
-2. Implement/confirm publication in the real client and adapt the receiver.
-3. Validate real coupled/decoupled seeds, reconnects and multiple SSHD players.
-4. Finish authored maps and associations; do not wait for floor support.
-5. Consider opt-in automatic discovery application only after real testing, with
-   explicit provenance, conflict handling and manual override policy.
+1. Validate real coupled/decoupled seeds, reconnects and multiple SSHD players.
+2. Verify how the client identifies randomized province landings.
+3. Finish the physical map associations listed in the pack checklist.

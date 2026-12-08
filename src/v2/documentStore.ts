@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { MapDocument, MapPack } from './pack';
+import type { MapDocument } from './pack';
 import { parsePack, upgradeLegacyHoverTitles } from './pack';
 
 const imageRevisions = new WeakMap<MapDocument['images'], string>();
@@ -17,24 +17,73 @@ function database(): Promise<IDBDatabase> {
     });
 }
 
+async function snapshotImages(images: MapDocument['images']) {
+    const entries = Object.entries(images);
+    const assets: Record<string, Blob | string> = {};
+    let next = 0;
+    await Promise.all(
+        Array.from({ length: Math.min(6, entries.length) }, async () => {
+            while (next < entries.length) {
+                const [path, url] = entries[next++];
+                if (url.startsWith('data:image/')) {
+                    assets[path] = url;
+                } else {
+                    const source = new URL(url, window.location.href);
+                    if (source.origin !== window.location.origin)
+                        throw new Error('Remote image URLs are not allowed.');
+                    const response = await fetch(source);
+                    if (!response.ok)
+                        throw new Error(`Cannot save map image: ${path}`);
+                    assets[path] = await response.blob();
+                }
+            }
+        }),
+    );
+    return assets;
+}
+
 export async function saveDocument(document: MapDocument): Promise<void> {
     const db = await database();
     try {
+        const { images, ...metadata } = document;
+        const revision =
+            imageRevisions.get(images) ?? window.crypto.randomUUID();
+        const currentRevision = await new Promise<unknown>(
+            (resolve, reject) => {
+                const request = db
+                    .transaction('drafts')
+                    .objectStore('drafts')
+                    .get('current-image-revision');
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () =>
+                    reject(new Error('Cannot read the local image revision.'));
+            },
+        );
+        // Edited packs need their own copy so a site update cannot remove their images.
+        const assets =
+            currentRevision === revision
+                ? undefined
+                : await snapshotImages(images);
         await new Promise<void>((resolve, reject) => {
             const transaction = db.transaction('drafts', 'readwrite');
             const store = transaction.objectStore('drafts');
-            const { images, ...metadata } = document;
-            const revision =
-                imageRevisions.get(images) ?? window.crypto.randomUUID();
-            imageRevisions.set(images, revision);
             const request = store.get('current-image-revision');
             request.onsuccess = () => {
                 // Keep metadata and assets in one transaction, but don't clone unchanged images.
                 if (request.result !== revision) {
+                    if (!assets) {
+                        transaction.abort();
+                        reject(
+                            new Error(
+                                'Map images changed in another tab. Export a ZIP backup.',
+                            ),
+                        );
+                        return;
+                    }
                     // Individual images keep each structured-clone record within browser limits.
                     store.delete(imageKeyRange());
-                    for (const [path, url] of Object.entries(images))
-                        store.put(url, imageKey(path));
+                    for (const [path, image] of Object.entries(assets))
+                        store.put(image, imageKey(path));
                     store.put(Object.keys(images), 'current-images');
                     store.put(revision, 'current-image-revision');
                 }
@@ -50,12 +99,13 @@ export async function saveDocument(document: MapDocument): Promise<void> {
                     ),
                 );
         });
+        imageRevisions.set(images, revision);
     } finally {
         db.close();
     }
 }
 
-async function loadDocument(): Promise<MapDocument | undefined> {
+export async function loadDocument(): Promise<MapDocument | undefined> {
     const db = await database();
     try {
         return await new Promise<MapDocument | undefined>((resolve, reject) => {
@@ -99,13 +149,24 @@ async function loadDocument(): Promise<MapDocument | undefined> {
                         !images ||
                         typeof images !== 'object' ||
                         !Object.values(images).every(
-                            (entry: unknown) => typeof entry === 'string',
+                            (entry: unknown) =>
+                                typeof entry === 'string' ||
+                                entry instanceof Blob,
                         )
                     )
                         throw new Error('Invalid local pack draft.');
                     const parsed = parsePack(value.pack);
                     const pack = upgradeLegacyHoverTitles(parsed);
-                    const assets = images as MapDocument['images'];
+                    const assets = Object.fromEntries(
+                        Object.entries(
+                            images as Record<string, string | Blob>,
+                        ).map(([path, image]) => [
+                            path,
+                            typeof image === 'string'
+                                ? image
+                                : URL.createObjectURL(image),
+                        ]),
+                    );
                     if (!legacy && typeof revisionRequest.result === 'string')
                         imageRevisions.set(assets, revisionRequest.result);
                     resolve({
@@ -139,49 +200,24 @@ async function loadDocument(): Promise<MapDocument | undefined> {
 
 export function useMapDocument(
     initial: MapDocument,
-    previousDefault?: MapPack,
+    loadedDraft: boolean,
+    draftError?: string,
 ) {
     const [document, setDocument] = useState(() => ({
         ...initial,
         draftRevision: initial.draftRevision ?? window.crypto.randomUUID(),
     }));
     const [exportedRevision, setExportedRevision] = useState<string>();
-    const [ready, setReady] = useState(false);
-    const [saveState, setSaveState] = useState('Loading draft…');
+    const [saveState, setSaveState] = useState(
+        draftError ?? (loadedDraft ? 'Saved locally' : 'Default pack'),
+    );
     const [history, setHistory] = useState<MapDocument[]>([]);
     const [future, setFuture] = useState<MapDocument[]>([]);
     const saveQueue = useRef(Promise.resolve());
+    const didEdit = useRef(false);
     const latestDocument = useRef(document);
     latestDocument.current = document;
     useEffect(() => {
-        let active = true;
-        loadDocument()
-            .then((stored) => {
-                if (!active) return;
-                if (
-                    stored &&
-                    JSON.stringify(stored.pack) !==
-                        JSON.stringify(previousDefault)
-                )
-                    setDocument({
-                        ...stored,
-                        draftRevision:
-                            stored.draftRevision ?? window.crypto.randomUUID(),
-                    });
-                setSaveState('Saved locally');
-            })
-            .catch((error: unknown) => {
-                if (active) setSaveState(String(error));
-            })
-            .finally(() => {
-                if (active) setReady(true);
-            });
-        return () => {
-            active = false;
-        };
-    }, [previousDefault]);
-    useEffect(() => {
-        if (!ready) return;
         let active = true;
         setExportedRevision(undefined);
         database()
@@ -202,7 +238,7 @@ export function useMapDocument(
         return () => {
             active = false;
         };
-    }, [document.pack.id, ready]);
+    }, [document.pack.id]);
     const markExported = async (snapshot: MapDocument) => {
         const db = await database();
         try {
@@ -225,7 +261,7 @@ export function useMapDocument(
         }
     };
     useEffect(() => {
-        if (!ready) return;
+        if (!didEdit.current) return;
         const timer = setTimeout(() => {
             setSaveState('Saving…');
             // Serialize writes so an older edit cannot overwrite a newer draft.
@@ -240,9 +276,10 @@ export function useMapDocument(
                 .catch((error: unknown) => setSaveState(String(error)));
         }, 250);
         return () => clearTimeout(timer);
-    }, [document, ready]);
+    }, [document]);
     const update = useCallback(
         (next: MapDocument) => {
+            didEdit.current = true;
             const stamped = {
                 ...next,
                 draftRevision: window.crypto.randomUUID(),
@@ -278,12 +315,12 @@ export function useMapDocument(
         });
     };
     useEffect(() => {
-        if (!ready || saveState === 'Saved locally') return;
+        if (!didEdit.current || saveState === 'Saved locally') return;
         const beforeUnload = (event: BeforeUnloadEvent) =>
             event.preventDefault();
         window.addEventListener('beforeunload', beforeUnload);
         return () => window.removeEventListener('beforeunload', beforeUnload);
-    }, [ready, saveState]);
+    }, [saveState]);
     return {
         document,
         update,
@@ -291,7 +328,6 @@ export function useMapDocument(
         redo,
         canUndo: history.length > 0,
         canRedo: future.length > 0,
-        ready,
         saveState,
         markExported,
         isExported: Boolean(

@@ -28,13 +28,13 @@ declare const classNames: {
     readonly footer: 'footer';
     readonly canvas: 'canvas';
     readonly mapToolbar: 'mapToolbar';
+    readonly entranceButton: 'entranceButton';
+    readonly mapZoomValue: 'mapZoomValue';
     readonly selectionCount: 'selectionCount';
     readonly markerMenu: 'markerMenu';
     readonly markerMenuDelete: 'markerMenuDelete';
     readonly mapRangeControl: 'mapRangeControl';
-    readonly mapZoomValue: 'mapZoomValue';
     readonly mapRangePopover: 'mapRangePopover';
-    readonly mapHeading: 'mapHeading';
     readonly selectionHeader: 'selectionHeader';
     readonly selectionIdentity: 'selectionIdentity';
     readonly memberCount: 'memberCount';
@@ -63,6 +63,7 @@ declare const classNames: {
     readonly hoverPopup: 'hoverPopup';
     readonly popupHeader: 'popupHeader';
     readonly headerWithNote: 'headerWithNote';
+    readonly linkConnection: 'linkConnection';
     readonly hoverNote: 'hoverNote';
     readonly popupLinkTitle: 'popupLinkTitle';
     readonly resizableBody: 'resizableBody';
@@ -92,7 +93,6 @@ declare const classNames: {
     readonly entrancePicker: 'entrancePicker';
     readonly arrivalList: 'arrivalList';
     readonly arrivalRow: 'arrivalRow';
-    readonly linkConnection: 'linkConnection';
     readonly packIdentity: 'packIdentity';
     readonly packHeading: 'packHeading';
     readonly saveStatus: 'saveStatus';
@@ -112,8 +112,6 @@ declare const classNames: {
     readonly toolsPage: 'toolsPage';
     readonly readerSidebar: 'readerSidebar';
     readonly canvasArea: 'canvasArea';
-    readonly mapOverlay: 'mapOverlay';
-    readonly entranceButton: 'entranceButton';
     readonly footerIconLink: 'footerIconLink';
     readonly dropTarget: 'dropTarget';
 };

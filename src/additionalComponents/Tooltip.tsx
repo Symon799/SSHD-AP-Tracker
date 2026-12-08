@@ -1,5 +1,6 @@
 import { Arrow } from '@radix-ui/react-arrow';
 import * as RadixTooltip from '@radix-ui/react-tooltip';
+import type { ComponentPropsWithRef, ReactElement, ReactNode } from 'react';
 import styles from './Tooltip.module.css';
 
 export default function Tooltip({
@@ -9,6 +10,7 @@ export default function Tooltip({
     disabled,
     delay = 0,
     forceOpen,
+    control = false,
 }: {
     content: React.ReactNode;
     children: React.ReactElement;
@@ -16,6 +18,7 @@ export default function Tooltip({
     disabled?: boolean;
     delay?: number;
     forceOpen?: boolean;
+    control?: boolean;
 }) {
     if (disabled) {
         return children;
@@ -28,7 +31,11 @@ export default function Tooltip({
                 <RadixTooltip.Portal>
                     <RadixTooltip.Content
                         hideWhenDetached={!forceOpen}
-                        className={styles.tooltip}
+                        className={
+                            control
+                                ? `${styles.tooltip} ${styles.control}`
+                                : styles.tooltip
+                        }
                         side={placement}
                         onContextMenu={(e) => e.preventDefault()}
                     >
@@ -38,6 +45,50 @@ export default function Tooltip({
                 </RadixTooltip.Portal>
             </RadixTooltip.Root>
         </RadixTooltip.Provider>
+    );
+}
+
+export function ControlTooltip({
+    content,
+    children,
+    disabled,
+    placement = 'bottom',
+}: {
+    content: ReactNode;
+    children: ReactElement;
+    disabled?: boolean;
+    placement?: 'bottom' | 'top';
+}) {
+    return (
+        <Tooltip
+            content={content}
+            delay={350}
+            placement={placement}
+            disabled={disabled}
+            control
+        >
+            {children}
+        </Tooltip>
+    );
+}
+
+export function TooltipButton({
+    tooltip,
+    tooltipPlacement,
+    ...button
+}: Omit<ComponentPropsWithRef<'button'>, 'type'> & {
+    type?: 'button';
+    tooltip: string;
+    tooltipPlacement?: 'bottom' | 'top';
+}) {
+    return (
+        <ControlTooltip
+            content={tooltip}
+            disabled={button.disabled}
+            placement={tooltipPlacement}
+        >
+            <button aria-label={tooltip} {...button} type="button" />
+        </ControlTooltip>
     );
 }
 

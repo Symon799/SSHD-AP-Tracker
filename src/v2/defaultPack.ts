@@ -1,36 +1,47 @@
 import { applyDefaultMapHierarchy } from './defaultPackHierarchy';
 import { applyDefaultTrackingRules } from './defaultPackTracking';
-import { parsePack, type MapDocument } from './pack';
-import { decodeArchive } from './packIO';
-import { checkArchiveSize } from './packLimits';
+import {
+    assetPath,
+    parsePack,
+    upgradeLegacyHoverTitles,
+    type MapDocument,
+} from './pack';
 
-export async function loadDefaultDocument(): Promise<MapDocument> {
-    // Ship the ZIP in two assets to stay below the repository file size limit.
-    const urls = [
-        new URL('./data/default-map-pack.zip.1', import.meta.url),
-        new URL('./data/default-map-pack.zip.2', import.meta.url),
-    ];
-    const chunks = await Promise.all(
-        urls.map(async (url) => {
-            const response = await fetch(url);
-            if (!response.ok)
-                throw new Error('Cannot load the default map pack.');
-            return new Uint8Array(await response.arrayBuffer());
-        }),
+async function fetchDefaultDocument(): Promise<MapDocument> {
+    const base = new URL(
+        `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`,
+        window.location.origin,
     );
-    const size = chunks.reduce((total, chunk) => total + chunk.length, 0);
-    checkArchiveSize(size);
-    const archive = new Uint8Array(size);
-    let offset = 0;
-    for (const chunk of chunks) {
-        archive.set(chunk, offset);
-        offset += chunk.length;
-    }
-    const document = decodeArchive(archive);
-    return {
-        ...document,
-        pack: parsePack(
-            applyDefaultTrackingRules(applyDefaultMapHierarchy(document.pack)),
-        ),
+    const url = new URL('v2-pack/pack.json', base);
+    const response = await fetch(url, { cache: 'no-cache' });
+    if (!response.ok) throw new Error('Cannot load the default map pack.');
+    const manifest = (await response.json()) as {
+        pack?: unknown;
+        images?: Record<string, unknown>;
     };
+    const parsed = upgradeLegacyHoverTitles(parsePack(manifest.pack));
+    const images: Record<string, string> = {};
+    for (const { image } of parsed.maps) {
+        const path = manifest.images?.[image];
+        if (typeof path !== 'string' || !assetPath(path))
+            throw new Error(`Missing default map image: ${image}`);
+        images[image] = new URL(path, url).href;
+    }
+    return {
+        pack: parsePack(
+            applyDefaultTrackingRules(applyDefaultMapHierarchy(parsed)),
+        ),
+        images,
+    };
+}
+
+let pendingDefault: Promise<MapDocument> | undefined;
+
+export function loadDefaultDocument(): Promise<MapDocument> {
+    return (pendingDefault ??= fetchDefaultDocument().catch(
+        (error: unknown) => {
+            pendingDefault = undefined;
+            throw error;
+        },
+    ));
 }

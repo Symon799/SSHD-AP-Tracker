@@ -28,6 +28,10 @@
     fill: #333;
 }
 
+.control {
+    z-index: 80;
+}
+
 @keyframes fade {
     from {
         opacity: 0;

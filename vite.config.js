@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 import generateFile from 'vite-plugin-generate-file';
 import sassDts from 'vite-plugin-sass-dts';
 import makeManifest from './manifest.js';
+import defaultV2PackAssets from './scripts/defaultV2PackAssets.js';
 
 // It'd be really nice to have polyfills actually working in Vite,
 // but Vite can't polyfill the code in web workers so why bother
@@ -37,6 +38,7 @@ export default defineConfig(({ mode }) => {
             $FATAL_APPERROR: JSON.stringify(mode === 'test'),
         },
         plugins: [
+            defaultV2PackAssets(),
             sassDts({
                 prettierFilePath: './.prettierrc.json',
             }),

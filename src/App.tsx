@@ -2,6 +2,7 @@ import { lazy, Suspense, useLayoutEffect } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useStore } from 'react-redux';
 import { Route, BrowserRouter as Router, Routes } from 'react-router-dom';
+import LoadingStatus from './additionalComponents/LoadingStatus';
 import { MakeClientAvailable } from './archipelago/ClientHooks';
 import type { ColorScheme } from './customization/ColorScheme';
 import { colorSchemeSelector } from './customization/Selectors';
@@ -71,7 +72,9 @@ function App() {
                             path="/v2/*"
                             element={
                                 <Suspense
-                                    fallback={<p>Loading map workspace…</p>}
+                                    fallback={
+                                        <LoadingStatus message="Loading map workspace…" />
+                                    }
                                 >
                                     <V2App />
                                 </Suspense>

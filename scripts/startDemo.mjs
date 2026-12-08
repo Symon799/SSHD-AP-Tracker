@@ -41,6 +41,9 @@ if (process.env.DEMO_V2 === '1') {
     console.log(`V2 connection: http://127.0.0.1:${appPort}/v2/connect`);
     console.log(`V2 tracker: http://127.0.0.1:${appPort}/v2/`);
     console.log(`V2 editor: http://127.0.0.1:${appPort}/v2/editor`);
+    console.log(
+        `V2 editor preview: http://127.0.0.1:${appPort}/v2/editor/preview`,
+    );
 }
 console.log(`AP server: localhost:${apPort}`);
 console.log(
@@ -49,6 +52,17 @@ console.log(
 console.log(
     'Entrance Player: bundles + trees + signs, with manual dungeon and trial entrance randomization. No password.',
 );
+if (process.env.DEMO_V2 === '1') {
+    console.log(
+        'Rust Entrance Player Demo: automatic spawn and Deep Woods -> Earth Temple. No password.',
+    );
+    console.log(
+        'Click the Skyview Temple marker to browse Skyview, or hover it and use Go to shuffled destination to open Earth Temple.',
+    );
+    console.log(
+        'Send !demo-rust-stage D200 in Server & Tools to simulate entering Earth Temple with Follow Player.',
+    );
+}
 console.log(
     'Send !demo-check in Server & Tools to simulate another checked location.',
 );

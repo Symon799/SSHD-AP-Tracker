@@ -20,6 +20,8 @@ export interface TelemetrySnapshot {
     location?: PlayerLocation;
     locationRevision: number;
     discoveries: EntranceDiscovery[];
+    rustSpawn?: string;
+    rustDiscoveries?: EntranceDiscovery[];
     sequence: number;
     state: 'waiting' | 'ready' | 'loading';
     issue?: string;
@@ -35,6 +37,11 @@ export const validStage = (value: unknown): value is string =>
 
 export const rustLocationKey = (seed: string, slotName: string) =>
     `sshd_rs_${seed}_${slotName}_tracker_location`;
+
+export const rustEntranceKeys = (seed: string, slotName: string) => ({
+    spawn: `sshd_rs_${seed}_${slotName}_entrance_start_spawn`,
+    discoveries: `sshd_rs_${seed}_${slotName}_entrance_discoveries`,
+});
 
 export function parseRustLocation(value: unknown): PlayerLocation | undefined {
     if (
@@ -148,6 +155,38 @@ export class TrackerTelemetryStore {
     }
     reset(session?: TelemetrySession) {
         this.publish({ ...empty(), session });
+    }
+    receiveRustStorage(key: string, value: unknown) {
+        const session = this.snapshot.session;
+        if (!session) return;
+        const keys = rustEntranceKeys(session.seed, session.slotName);
+        if (key === keys.spawn) {
+            // Older clients may leave Data Storage empty even when slot data has the spawn.
+            if (id(value) && value !== this.snapshot.rustSpawn)
+                this.publish({ ...this.snapshot, rustSpawn: value });
+        } else if (key === keys.discoveries) {
+            if (!record(value)) return;
+            const entries = Object.entries(value);
+            if (entries.length > 2000) return;
+            const discoveries = entries.flatMap(([exit, entrance]) =>
+                id(exit) && id(entrance) ? [{ exit, entrance }] : [],
+            );
+            const previous = this.snapshot.rustDiscoveries;
+            if (previous?.length === discoveries.length) {
+                const byExit = new Map(
+                    previous.map((entry) => [entry.exit, entry.entrance]),
+                );
+                if (
+                    discoveries.every(
+                        (entry) => byExit.get(entry.exit) === entry.entrance,
+                    )
+                )
+                    return;
+            }
+            this.publish({ ...this.snapshot, rustDiscoveries: discoveries });
+        } else {
+            this.receiveRustLocation(key, value);
+        }
     }
     receiveRustLocation(key: string, value: unknown) {
         const session = this.snapshot.session;

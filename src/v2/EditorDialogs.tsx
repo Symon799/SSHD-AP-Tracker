@@ -161,9 +161,11 @@ export function MapCreationDialog({
 export function NewPackDialog({
     onClose,
     onCreate,
+    busy,
 }: {
     onClose: () => void;
     onCreate: (name: string) => void;
+    busy: boolean;
 }) {
     const [name, setName] = useState('Untitled map pack');
     return (
@@ -172,14 +174,14 @@ export function NewPackDialog({
             hideFooter
             title="New map pack"
             onOpenChange={(open) => {
-                if (!open) onClose();
+                if (!open && !busy) onClose();
             }}
         >
             <form
                 className={`${styles.app} ${styles.dialogForm}`}
                 onSubmit={(event) => {
                     event.preventDefault();
-                    if (name.trim()) onCreate(name.trim());
+                    if (!busy && name.trim()) onCreate(name.trim());
                 }}
             >
                 <p className={styles.dialogDescription}>
@@ -202,11 +204,11 @@ export function NewPackDialog({
                     />
                 </label>
                 <div className={styles.actions}>
-                    <button type="button" onClick={onClose}>
+                    <button type="button" onClick={onClose} disabled={busy}>
                         Cancel
                     </button>
-                    <button type="submit" disabled={!name.trim()}>
-                        Create pack
+                    <button type="submit" disabled={busy || !name.trim()}>
+                        {busy ? 'Loading default pack…' : 'Create pack'}
                     </button>
                 </div>
             </form>

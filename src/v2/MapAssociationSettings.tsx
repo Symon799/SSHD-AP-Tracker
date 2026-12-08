@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Dialog } from '../additionalComponents/Dialog';
+import { TooltipButton } from '../additionalComponents/Tooltip';
 import { useTrackerTelemetry } from '../archipelago/ClientHooks';
 import { formatEntranceName } from '../logic/Entrances';
 import type { Logic } from '../logic/Logic';
@@ -180,15 +181,15 @@ function AssociationDialog({
             className={styles.associationHost}
         >
             <div className={`${styles.app} ${styles.associationDialog}`}>
-                <button
+                <TooltipButton
                     type="button"
                     className={styles.associationClose}
                     aria-label="Close map associations"
-                    title="Close map associations"
+                    tooltip="Close map associations"
                     onClick={requestClose}
                 >
                     <Icon name="times" />
-                </button>
+                </TooltipButton>
                 <div
                     role="tablist"
                     aria-label="Association type"

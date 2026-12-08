@@ -85,6 +85,7 @@ const server = http.createServer((request, response) => {
 });
 
 const webSocketServer = new WebSocketServer({ server });
+const rustEntranceStorage = new Map();
 
 webSocketServer.on('connection', (socket) => {
     let featureMode = false;
@@ -94,7 +95,8 @@ webSocketServer.on('connection', (socket) => {
     let itemsSent = false;
     let telemetrySequence = 0;
     let rustLocation;
-    const rustKey = `sshd_rs_${roomInfo.seed_name}_Rust Player_tracker_location`;
+    let rustEntrancePrefix;
+    let rustKey;
     const notifyKeys = new Set();
     send(socket, roomInfo);
 
@@ -103,8 +105,18 @@ webSocketServer.on('connection', (socket) => {
 
         for (const packet of packets) {
             if (packet.cmd === 'Connect') {
+                rustKey = `sshd_rs_${roomInfo.seed_name}_${packet.name}_tracker_location`;
                 featureMode = packet.name === 'Feature Player';
                 const cubeMode = packet.name === 'Cube Player';
+                if (packet.name.startsWith('Rust Entrance Player')) {
+                    rustEntrancePrefix = `sshd_rs_${roomInfo.seed_name}_${packet.name}_entrance_`;
+                    const key = `${rustEntrancePrefix}discoveries`;
+                    if (!rustEntranceStorage.has(key))
+                        rustEntranceStorage.set(key, {
+                            'Deep Woods -> Skyview Entry':
+                                'Near Temple Entrance -> Earth Temple First Room',
+                        });
+                }
                 loftwingMode = loftwingScenarios[packet.name];
                 vegetation = vegetationFixture(packet.name);
                 authenticated = true;
@@ -112,6 +124,13 @@ webSocketServer.on('connection', (socket) => {
                     rustLocation = {
                         stage: 'F100',
                         stage_name: 'Faron Woods',
+                        room: 0,
+                        layer: 0,
+                        entrance: 0,
+                    };
+                if (packet.name === 'Rust Entrance Player Demo')
+                    rustLocation = {
+                        stage: 'F101',
                         room: 0,
                         layer: 0,
                         entrance: 0,
@@ -213,7 +232,15 @@ webSocketServer.on('connection', (socket) => {
                                     option_goddess_chest_shuffle: 1,
                                     option_goddess_chest_unlock: 1,
                                 }
-                              : slotData,
+                              : rustEntrancePrefix
+                                ? {
+                                      ...slotData,
+                                      option_random_starting_spawn: 1,
+                                      option_randomize_dungeons: 1,
+                                      entrance_start_spawn:
+                                          'Great Tree Interior Underwater -> Faron Woods',
+                                  }
+                                : slotData,
                     slot_info: {
                         1: {
                             name: packet.name,
@@ -279,6 +306,25 @@ webSocketServer.on('connection', (socket) => {
                     cmd: 'RoomUpdate',
                     checked_locations: [secondCubeId],
                 });
+            } else if (
+                packet.cmd === 'Say' &&
+                rustEntrancePrefix &&
+                packet.text === '!demo-auto-entrance'
+            ) {
+                const key = `${rustEntrancePrefix}discoveries`;
+                const value = {
+                    ...rustEntranceStorage.get(key),
+                    'Top of LMF -> LMF First Room':
+                        'Top of LMF -> LMF First Room',
+                    'unnamed:F100:0:1': 'unnamed:D100:0:0',
+                };
+                rustEntranceStorage.set(key, value);
+                if (notifyKeys.has(key))
+                    send(socket, {
+                        cmd: 'SetReply',
+                        key,
+                        value,
+                    });
             } else if (
                 packet.cmd === 'Say' &&
                 vegetation &&
@@ -372,11 +418,25 @@ webSocketServer.on('connection', (socket) => {
             } else if (packet.cmd === 'Get') {
                 send(socket, {
                     cmd: 'Retrieved',
-                    keys:
-                        packet.keys.includes(rustKey) &&
+                    keys: {
+                        ...(packet.keys.includes(rustKey) &&
                         rustLocation !== undefined
                             ? { [rustKey]: rustLocation }
-                            : {},
+                            : {}),
+                        ...(rustEntrancePrefix &&
+                        packet.keys.includes(`${rustEntrancePrefix}discoveries`)
+                            ? {
+                                  [`${rustEntrancePrefix}discoveries`]:
+                                      rustEntranceStorage.get(
+                                          `${rustEntrancePrefix}discoveries`,
+                                      ),
+                              }
+                            : {}),
+                        ...(rustEntrancePrefix &&
+                        packet.keys.includes(`${rustEntrancePrefix}start_spawn`)
+                            ? { [`${rustEntrancePrefix}start_spawn`]: null }
+                            : {}),
+                    },
                 });
             } else if (packet.cmd === 'LocationScouts') {
                 send(socket, {

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { TooltipButton } from '../additionalComponents/Tooltip';
 import { formatEntranceName } from '../logic/Entrances';
 import {
     entrancePoolsSelector,
@@ -89,15 +90,15 @@ export default function EntranceChooser({
                 Where does {formatEntranceName(exit.exit.name)} lead to?
             </span>
             <div className={styles.filterRow}>
-                <button
+                <TooltipButton
                     type="button"
                     className="tracker-button"
                     onClick={onCancel}
-                    title="Cancel entrance selection"
+                    tooltip="Cancel entrance selection"
                     aria-label="Cancel entrance selection"
                 >
                     ←
-                </button>
+                </TooltipButton>
                 <input
                     className="tracker-input"
                     placeholder="Filter entrances..."

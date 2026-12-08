@@ -20,17 +20,21 @@ needed, starts Vite and a simulated AP server, and prints the actual addresses.
 Defaults are:
 
 - V2 connection: `http://127.0.0.1:5190/v2/connect`
-- Reader: `http://127.0.0.1:5190/v2/`
+- Public tracker: `http://127.0.0.1:5190/v2/`
 - Editor: `http://127.0.0.1:5190/v2/editor`
+- Editor preview: `http://127.0.0.1:5190/v2/editor/preview`
 - AP server: `localhost:38292`
 - Slot: `Vegetation Player`, `Blade Player` or `Entrance Player`, no password.
   `Entrance Player` enables manual dungeon and Silent Realm entrance randomization;
   `Blade Player` changes grass to individual blades, not entrance settings.
 
-For live simulation, connect on the V2 connection page and launch the tracker. Navigation
-within the app retains the live AP connection; a full browser reload requires
-reconnecting. Editor/reader routes also work without a server using locally
-saved inventory and settings. The separate port protects V1 browser saves.
+For live simulation, connect on the V2 connection page and launch the tracker.
+The public tracker requires an AP connection and always uses the published map
+pack. Editor and editor preview work without a server and use the local draft.
+The **Connect** button in the editor preview can connect to AP and launch back
+into the preview. Navigation within the app retains the live AP connection; a
+full browser reload requires reconnecting. The separate port protects V1 browser
+saves.
 
 The default pack reuses all five V1 map images and their existing marker positions.
 Every catalogue check is placed exactly once, using the V1 region ownership rules.
@@ -57,8 +61,8 @@ Undo remains available within the current session.
   Previous map / World map controls sit immediately before the map title.
 - Bottom-left Connect and Server & Tools controls work without leaving V2.
   The footer stays under the left-side logs, not across the map. Connection
-  status follows the two icons. The pack name is a small gray caption in the
-  top-right header, immediately before Map Editor.
+  status follows the two icons. Only the editor preview shows the pack name,
+  offline presets and the Map Editor link in the header.
   Tools includes live session counts/completion, server commands, tracker-state
   import/export and debug Snapshot/AP Server Data downloads. These JSON state
   files do not contain a map pack; pack ZIP files remain managed by the editor.

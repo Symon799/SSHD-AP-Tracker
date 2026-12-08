@@ -1,9 +1,12 @@
 # V2 Default Map Pack
 
 `src/v2/data/default-map-pack.zip.1` and `.zip.2` are consecutive binary pieces
-of the same ZIP. The app joins them when loading the default pack. This keeps
-each deployable asset below GitHub's 100 MiB file limit; editor imports and
-exports still use a single standard ZIP.
+of the same source ZIP. Keeping them split stays below GitHub's file size
+limit. Vite serves or publishes a catalogue and individual, content-hashed
+images from this source, so browsers do not download the archive on startup.
+The map downloads its own image when opened. Editor imports and exports still
+use a single standard ZIP. Untouched defaults are not saved to IndexedDB;
+edited drafts keep local image copies and can reopen without the public pack.
 
 The pack keeps the **Sky Added** (v0.3) Sky and Skyloft areas and Ray's
 **SSHD-Lanayru-V18** region with its Past/Present annotations. On 2026-11-22,
@@ -125,10 +128,10 @@ thereof. Imported packs and existing local drafts are not retroactively edited.
 
 ### Entrance randomizer
 
-- Current baseline: 74 physical links out of 310, and 177 arrival IDs out of
+- Current baseline: 74 physical links out of 310, and 187 arrival IDs out of
   188. The rest of the map links include navigation shortcuts, not 236 missing
-  connections. Manual entrance choices route verified links. Client-driven
-  discovery remains separate; see [V2 Autotracking](V2_AUTOTRACKING.md).
+  connections. Both manual and compatible Rust discoveries route verified
+  links; see [V2 Autotracking](V2_AUTOTRACKING.md).
 - Confirm the six new directions for Sky Keep and the two Silent Realms in a
   real dungeon/trial ER seed, including their returns.
 - Check marker positions before binding the individual doors in Knight Academy,
@@ -147,7 +150,10 @@ thereof. Imported packs and existing local drafts are not retroactively edited.
   because they cover both sets of checks. Add or confirm four physical door
   markers for these two entrances and their returns; the inter-map shortcuts
   are not the doors. Beedle's Airshop is not in the current shuffle pool.
-- Missing destination maps: ten Skyloft house interiors. The synthetic SSHD
-  Start Entrance is intentionally excluded.
-  Decide whether to add dedicated maps or confirmed coarse destinations when the
-  contributors provide more detail. Test both coupled and decoupled ER in game.
+- The ten Skyloft house arrivals use Skyloft as a coarse destination. Their
+  individual door markers and dedicated interior maps are still missing. The
+  synthetic SSHD Start Entrance is intentionally excluded. Test both coupled
+  and decoupled ER in game.
+- Verify province landings in a real session: the randomizable region entrance
+  is logical and does not have physical exit metadata in the current APWorld.
+  Do not infer the original landing from a later visit to a bird statue.

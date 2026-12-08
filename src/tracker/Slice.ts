@@ -14,6 +14,23 @@ import {
     reconcileManualOverrides,
 } from './TrackerSync';
 
+type EntranceMappingSource =
+    | 'manual'
+    | 'rust-spawn'
+    | 'rust-discovery'
+    | 'reviewed-discovery'
+    | 'restored-automatic';
+
+type EntranceMappingChange = {
+    at: string;
+    source: EntranceMappingSource;
+    exit: string;
+    previous: string | null;
+    next: string | null;
+};
+
+const MAX_ENTRANCE_HISTORY = 256;
+
 export interface TrackerState {
     /**
      * Checks we've acquired.
@@ -52,6 +69,8 @@ export interface TrackerState {
      * Exits we've has mapped. Later merged with the vanilla connections depending on settings.
      */
     mappedExits: Record<string, string | undefined>;
+    automaticEntranceMappings?: Record<string, string>;
+    entranceMappingHistory?: EntranceMappingChange[];
     /**
      * Dungeons we've marked as required.
      */
@@ -330,13 +349,46 @@ const trackerSlice = createSlice({
             );
             state.hasBeenModified = true;
         },
-        mapEntrance: (
-            state,
-            action: PayloadAction<{ from: string; to: string | undefined }>,
-        ) => {
-            const { from, to } = action.payload;
-            state.mappedExits[from] = to;
-            state.hasBeenModified = true;
+        mapEntrance: {
+            prepare: (payload: {
+                from: string;
+                to: string | undefined;
+                source?: EntranceMappingSource;
+            }) => ({
+                payload: { ...payload, at: new Date().toISOString() },
+            }),
+            reducer: (
+                state,
+                action: PayloadAction<{
+                    from: string;
+                    to: string | undefined;
+                    source?: EntranceMappingSource;
+                    at: string;
+                }>,
+            ) => {
+                const { from, to, source = 'manual', at } = action.payload;
+                if (to && source !== 'manual') {
+                    (state.automaticEntranceMappings ??= {})[from] = to;
+                }
+                const previous = state.mappedExits[from];
+                if (previous !== to) {
+                    const history = (state.entranceMappingHistory ??= []);
+                    history.push({
+                        at,
+                        source,
+                        exit: from,
+                        previous: previous ?? null,
+                        next: to ?? null,
+                    });
+                    if (history.length > MAX_ENTRANCE_HISTORY)
+                        history.splice(
+                            0,
+                            history.length - MAX_ENTRANCE_HISTORY,
+                        );
+                }
+                state.mappedExits[from] = to;
+                state.hasBeenModified = true;
+            },
         },
         setHint: (
             state,

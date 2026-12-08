@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useSelector, useStore } from 'react-redux';
 import { useTrackerTelemetry } from '../archipelago/ClientHooks';
+import { rustEntranceCandidates } from '../archipelago/entranceConnections';
 import { formatEntranceName } from '../logic/Entrances';
 import { logicSelector } from '../logic/Selectors';
 import { useAppDispatch, type RootState } from '../store/Store';
 import panelStyles from '../Tracker.module.css';
 import { entrancePoolsSelector, exitsByIdSelector } from '../tracker/Selectors';
 import { mapEntrance } from '../tracker/Slice';
-import { reviewDiscovery } from './entranceDiscoveries';
+import { reviewDiscovery, reviewRustDiscovery } from './entranceDiscoveries';
 import { matchPlayerMap } from './locationTracking';
 import type { MapPack } from './pack';
 import styles from './v2.module.css';
@@ -21,6 +22,10 @@ export default function TrackingDiagnostics({ pack }: { pack: MapPack }) {
     const dispatch = useAppDispatch();
     const [result, setResult] = useState('');
     const match = matchPlayerMap(pack, telemetry.location);
+    const rustCandidates = rustEntranceCandidates(logic.areaGraph, telemetry);
+    const rustMappings = rustCandidates.flatMap(({ mapping }) =>
+        mapping ? [mapping] : [],
+    );
     const ready = telemetry.discoveries.filter(
         (entry) =>
             reviewDiscovery(entry, telemetry.discoveries, exits, pools) ===
@@ -48,6 +53,35 @@ export default function TrackingDiagnostics({ pack }: { pack: MapPack }) {
                         : match.reason}
                 </div>
                 {telemetry.issue && <div>{telemetry.issue}</div>}
+                <div>
+                    Rust starting spawn: {telemetry.rustSpawn ?? 'Not reported'}
+                </div>
+                <div>
+                    Rust entrance discoveries:{' '}
+                    {telemetry.rustDiscoveries?.length ?? 0}
+                </div>
+                {Boolean(rustCandidates.length) && (
+                    <div className={styles.arrivalList}>
+                        {rustCandidates.map(({ raw, mapping }) => (
+                            <div key={raw.exit}>
+                                {raw.exit}
+                                {' => '}
+                                {raw.entrance}
+                                <div>
+                                    {mapping
+                                        ? reviewRustDiscovery(
+                                              mapping,
+                                              rustMappings,
+                                              exits,
+                                              pools,
+                                              logic.areaGraph,
+                                          )
+                                        : 'Unrecognized connection'}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
                 <div>Entrance discoveries: {telemetry.discoveries.length}</div>
                 {Boolean(telemetry.discoveries.length) && (
                     <>
@@ -94,6 +128,7 @@ export default function TrackingDiagnostics({ pack }: { pack: MapPack }) {
                                             mapEntrance({
                                                 from: entry.exit,
                                                 to: entry.entrance,
+                                                source: 'reviewed-discovery',
                                             }),
                                         );
                                         applied++;
