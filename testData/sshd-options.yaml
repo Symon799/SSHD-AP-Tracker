@@ -1263,6 +1263,77 @@
   help: >-
     vanilla: Closets will contain their vanilla items. randomized: All NPC closets will contain
     randomized items.
+- name: Pot Shuffle
+  command: pot-shuffle
+  type: singlechoice
+  choices:
+    - 'off'
+    - 'on'
+  default: 'off'
+  bits: 1
+  help: >-
+    off: Pots will drop their vanilla items. on: Breaking a pot can give a randomized item. Pots
+    revert to their vanilla drop after the item has been collected.
+- name: Pumpkin Shuffle
+  command: pumpkin-shuffle
+  type: singlechoice
+  choices:
+    - 'off'
+    - 'on'
+  default: 'off'
+  bits: 1
+  help: >-
+    off: Pumpkins will drop their vanilla items. on: Breaking a pumpkin in the Skyloft pumpkin
+    patches or at Lumpy Pumpkin can give a randomized item. Pumpkins revert to their vanilla drop
+    after the item has been collected.
+- name: Barrel Shuffle
+  command: barrel-shuffle
+  type: singlechoice
+  choices:
+    - 'off'
+    - 'on'
+  default: 'off'
+  bits: 1
+  help: >-
+    off: Barrels will drop their vanilla items. on: Breaking a barrel can give a randomized item.
+    The exploding barrels in the Sand Sea are not included. Barrels revert to their vanilla drop
+    after the item has been collected.
+- name: Tree Shuffle
+  command: tree-shuffle
+  type: singlechoice
+  choices:
+    - 'off'
+    - 'on'
+  default: 'off'
+  bits: 1
+  help: >-
+    off: Small trees (Bamboo) will drop their vanilla items. on: Cutting a small tree can give a
+    randomized item. Trees revert to their vanilla drop after the item has been collected.
+- name: Sign Shuffle
+  command: sign-shuffle
+  type: singlechoice
+  choices:
+    - 'off'
+    - 'on'
+  default: 'off'
+  bits: 1
+  help: >-
+    off: Signs will not drop anything when cut. on: Cutting a sign can give a randomized item. Once
+    the item has been collected, the sign drops nothing.
+- name: Grass Shuffle
+  command: grass-shuffle
+  type: singlechoice
+  choices:
+    - 'off'
+    - bundles
+    - blades
+  default: 'off'
+  bits: 2
+  help: >-
+    off: Grass drops only vanilla items and nothing is sent to the server. bundles: One item per
+    grass patch. Each patch is one location. Patches revert to their vanilla drop after the item has
+    been collected. blades: Every blade in every grass patch drops its own item and is its own
+    location.
 - name: Hidden Item Shuffle
   command: hidden-item-shuffle
   type: singlechoice
@@ -1325,7 +1396,33 @@
   bits: 1
   help: >-
     off: Activating and opening Goddess Chests will not be required. on: Goddess Chests can contain
-    any item. Goddess Chests are activated by Skyward Striking their corresponding Goddess Cube.
+    any item. How Goddess Chests are activated depends on the Goddess Chest Unlock setting.
+- name: Goddess Chest Unlock
+  command: goddess-chest-unlock
+  type: singlechoice
+  choices:
+    - locked_until_struck
+    - unlocked_after_goddess_sword
+    - unlocked_from_start
+  default: locked_until_struck
+  bits: 2
+  help: >-
+    Goddess Chests are activated by Skyward Striking their corresponding Goddess Cube (vanilla
+    behaviour). All Goddess Chests are activated as soon as you obtain the Goddess Sword. All
+    Goddess Chests are activated from the start of the game.
+- name: Decouple Goddess Cubes and Chests
+  command: decouple-goddess-cubes-and-chests
+  type: singlechoice
+  choices:
+    - 'off'
+    - 'on'
+  default: 'off'
+  bits: 1
+  help: >-
+    Goddess Cubes only activate their corresponding Goddess Chest (or do nothing if Goddess Chests
+    are already unlocked). Goddess Cubes become checks that give a randomized item when Skyward
+    Struck. If Goddess Chest Unlock is Locked Until Struck, striking a cube also activates its
+    Goddess Chest as in vanilla.
 - name: Trial Treasure Shuffle
   command: trial-treasure-shuffle
   type: int
@@ -1818,6 +1915,18 @@
     off: You will not be able to fly at night. If the Require Natural Night Connections setting is
     disabled, night flying will be enabled to facilitate this. on: You will be able to call your
     loftwing and fly in The Sky at night.
+- name: Start with Sailcloth
+  command: start-with-sailcloth
+  type: singlechoice
+  choices:
+    - 'off'
+    - 'on'
+  default: 'off'
+  bits: 1
+  help: >-
+    off: You will not start with the Sailcloth. It will be shuffled into the item pool like any
+    other major item. on: You will start the game with the Sailcloth. It will not be placed in the
+    item pool.
 - name: Start with Loftwing
   command: randomize-loftwing
   type: singlechoice
@@ -1831,6 +1940,131 @@
     off: You will not start with your Loftwing unlocked. This can break expected progression and may
     put checks out of logic. on: You will start with your Loftwing unlocked. random: The randomizer
     will choose whether you start with your Loftwing unlocked when generating the seed.
+- name: Bird Statues Give Items
+  command: bird-statues-give-items
+  type: singlechoice
+  choices:
+    - 'off'
+    - 'on'
+  default: 'off'
+  bits: 1
+  help: >-
+    Bird Statues will not give items. Unlocking a Bird Statue for the first time will give an item.
+    This applies to every Bird Statue. Statues are not gated unless Bird Statues Need to be Unlocked
+    is also enabled.
+- name: Bird Statues Need to be Unlocked
+  command: bird-statues-need-unlock
+  type: singlechoice
+  choices:
+    - 'off'
+    - 'on'
+  default: 'off'
+  bits: 1
+  help: >-
+    Bird Statues can be dropped down to as normal. Each Bird Statue has an unlock item in the item
+    pool. You cannot drop down to a Bird Statue until its item is obtained, but you can still use it
+    to fly up to the sky.
+- name: Start with a Bird Statue in Each Region
+  command: start-with-region-bird-statues
+  type: singlechoice
+  choices:
+    - 'off'
+    - 'on'
+  default: 'off'
+  bits: 1
+  help: >-
+    You will not start with any extra Bird Statues unlocked. Only applies when Bird Statues Need to
+    be Unlocked is on. You start with one Bird Statue unlocked in each of Faron, Eldin and Lanayru,
+    and those unlock items are removed from the item pool.
+- name: Triforce Pieces for Temple of Hylia Doors
+  command: triforce-door-pieces
+  type: int
+  min: 0
+  max: 3
+  default: 3
+  bits: 2
+  help: >-
+    0-3: Only applies when Triforce Required is on. Choose how many of the three Triforce pieces
+    (any combination of Courage, Power and Wisdom) are needed to unlock the double doors in Temple
+    of Hylia. 0 unlocks them from the start and 3 requires the complete Triforce.
+- name: Extra Ghirahim (Skyview Temple)
+  command: extra-ghirahim-skyview
+  type: int
+  min: 0
+  max: 10
+  default: 0
+  bits: 4
+  help: >-
+    0-10: Extra Ghirahim fights in the Skyview Temple boss room. They despawn once the first
+    Ghirahim is defeated.
+- name: Extra Ghirahim (Fire Sanctuary)
+  command: extra-ghirahim-fire-sanctuary
+  type: int
+  min: 0
+  max: 10
+  default: 0
+  bits: 4
+  help: >-
+    0-10: Extra Ghirahim fights in the Fire Sanctuary boss room. They despawn once the first
+    Ghirahim is defeated.
+- name: Extra Moldarach (Lanayru Mining Facility)
+  command: extra-moldarach
+  type: int
+  min: 0
+  max: 10
+  default: 0
+  bits: 4
+  help: >-
+    0-10: Extra Moldarach fights in the Lanayru Mining Facility boss room. They despawn once the
+    first Moldarach is defeated.
+- name: Extra Stalfos (Skyview Temple first visit)
+  command: extra-stalfos-skyview-first-visit
+  type: int
+  min: 0
+  max: 10
+  default: 0
+  bits: 4
+  help: '0-10: Extra Stalfos in the Skyview Temple miniboss room on the first visit.'
+- name: Extra Stalfos (Skyview Temple second visit)
+  command: extra-stalfos-skyview-second-visit
+  type: int
+  min: 0
+  max: 10
+  default: 0
+  bits: 4
+  help: '0-10: Extra Stalfos in the Skyview Temple boss room on the second visit.'
+- name: Extra Stalfos (Sky Keep)
+  command: extra-stalfos-sky-keep
+  type: int
+  min: 0
+  max: 10
+  default: 0
+  bits: 4
+  help: '0-10: Extra Stalfos in the Sky Keep Courage room.'
+- name: Extra Stalmaster (Sky Keep)
+  command: extra-stalmaster-sky-keep
+  type: int
+  min: 0
+  max: 10
+  default: 0
+  bits: 4
+  help: '0-10: Extra Stalmasters in the Sky Keep Courage room.'
+- name: Extra Stalmaster (Ancient Cistern)
+  command: extra-stalmaster-ancient-cistern
+  type: int
+  min: 0
+  max: 10
+  default: 0
+  bits: 4
+  help: '0-10: Extra Stalmasters in the Ancient Cistern miniboss room.'
+- name: Extra Dark Lizalfos (Fire Sanctuary)
+  command: extra-dark-lizalfos
+  type: int
+  min: 0
+  max: 10
+  default: 0
+  bits: 4
+  help: '0-10: Extra Dark Lizalfos in the Fire Sanctuary room.'
 - name: Required Dungeons
   command: required-dungeons
   type: int
@@ -1967,6 +2201,29 @@
     off: Traps that reduce your health to 1 will not be added to the item pool. on: Traps that
     reduce your health to 1 can be picked when replacing items with traps (controlled by the Trap
     Mode setting).
+- name: Teleport Traps
+  command: teleport-traps
+  type: singlechoice
+  choices:
+    - 'off'
+    - 'on'
+  default: 'off'
+  bits: 1
+  help: >-
+    off: Traps that teleport you to a random stage you have previously visited will not be added to
+    the item pool. on: Traps that teleport you to a random stage you have previously visited can be
+    picked when replacing items with traps (controlled by the Trap Mode setting). The teleport
+    happens once you close the textbox.
+- name: Teleport Trap Duration (Seconds)
+  command: teleport-trap-duration
+  type: int
+  min: 0
+  max: 60
+  default: 0
+  bits: 6
+  help: >-
+    0-60: How many seconds you stay in the teleported-to stage before being teleported back. 0 means
+    you are never teleported back.
 - name: Boss Key Puzzles
   command: boss-key-puzzles
   type: singlechoice
@@ -2043,6 +2300,24 @@
   help: >-
     off: Small cutscenes will play as normal. on: Certain small cutscenes will be skipped. This
     currently includes the Sandship switch and generator cutscenes.
+- name: Item Textbox Mode
+  command: item-textbox-mode
+  type: singlechoice
+  choices:
+    - 'off'
+    - rupees
+    - all_filler
+    - all_non_important
+    - all
+  default: all_filler
+  bits: 3
+  help: >-
+    off: Every item shows its textbox. rupees: Only Rupees skip their textbox and pop up above
+    Link's head. Every other item shows its textbox. all_filler: Filler items, including Rupees,
+    skip their textbox and pop up above Link's head. Every other item shows its textbox.
+    all_non_important: Only progression, key and progressive items show a textbox. Filler and useful
+    items (such as maps and heart pieces) pop up above Link's head. all: No items show a textbox.
+    This may cause issues.
 - name: In-Game Language
   command: language
   type: singlechoice
@@ -3204,128 +3479,3 @@
     archipelago_logo: Uses a custom Archipelago logo model for items from other Archipelago worlds.
     unofficial_archipelago_logo: Uses a custom unofficial Archipelago logo model for items from
     other Archipelago worlds.
-- name: Pot Shuffle
-  command: pot-shuffle
-  type: singlechoice
-  choices:
-    - 'off'
-    - 'on'
-  default: 'off'
-  bits: 1
-  help: >-
-    off: Pots will drop their vanilla items. on: Breaking a pot can give a randomized item. Pots
-    revert to their vanilla drop after the item has been collected.
-- name: Pumpkin Shuffle
-  command: pumpkin-shuffle
-  type: singlechoice
-  choices:
-    - 'off'
-    - 'on'
-  default: 'off'
-  bits: 1
-  help: >-
-    off: Pumpkins will drop their vanilla items. on: Breaking a pumpkin in the Skyloft pumpkin
-    patches or at Lumpy Pumpkin can give a randomized item. Pumpkins revert to their vanilla drop
-    after the item has been collected.
-- name: Barrel Shuffle
-  command: barrel-shuffle
-  type: singlechoice
-  choices:
-    - 'off'
-    - 'on'
-  default: 'off'
-  bits: 1
-  help: >-
-    off: Barrels will drop their vanilla items. on: Breaking a barrel can give a randomized item.
-    The exploding barrels in the Sand Sea are not included. Barrels revert to their vanilla drop
-    after the item has been collected.
-- name: Goddess Chest Unlock
-  command: goddess-chest-unlock
-  type: singlechoice
-  choices:
-    - locked_until_struck
-    - unlocked_after_goddess_sword
-    - unlocked_from_start
-  default: locked_until_struck
-  bits: 2
-  help: >-
-    Goddess Chests are activated by Skyward Striking their corresponding Goddess Cube (vanilla
-    behaviour). All Goddess Chests are activated as soon as you obtain the Goddess Sword. All
-    Goddess Chests are activated from the start of the game.
-- name: Decouple Goddess Cubes and Chests
-  command: decouple-goddess-cubes-and-chests
-  type: singlechoice
-  choices:
-    - 'off'
-    - 'on'
-  default: 'off'
-  bits: 1
-  help: >-
-    Goddess Cubes only activate their corresponding Goddess Chest (or do nothing if Goddess Chests
-    are already unlocked). Goddess Cubes become checks that give a randomized item when Skyward
-    Struck. If Goddess Chest Unlock is Locked Until Struck, striking a cube also activates its
-    Goddess Chest as in vanilla.
-- name: Bird Statues Give Items
-  command: bird-statues-give-items
-  type: singlechoice
-  choices:
-    - 'off'
-    - 'on'
-  default: 'off'
-  bits: 1
-  help: >-
-    Bird Statues will not give items. Unlocking a Bird Statue for the first time will give an item.
-    This applies to every Bird Statue. Statues are not gated unless Bird Statues Need to be Unlocked
-    is also enabled.
-- name: Bird Statues Need to be Unlocked
-  command: bird-statues-need-unlock
-  type: singlechoice
-  choices:
-    - 'off'
-    - 'on'
-  default: 'off'
-  bits: 1
-  help: >-
-    Bird Statues can be dropped down to as normal. Each Bird Statue has an unlock item in the item
-    pool. You cannot drop down to a Bird Statue until its item is obtained, but you can still use it
-    to fly up to the sky.
-- name: Start with a Bird Statue in Each Region
-  command: start-with-region-bird-statues
-  type: singlechoice
-  choices:
-    - 'off'
-    - 'on'
-  default: 'off'
-  bits: 1
-  help: >-
-    You will not start with any extra Bird Statues unlocked. Only applies when Bird Statues Need to
-    be Unlocked is on. You start with one Bird Statue unlocked in each of Faron, Eldin and Lanayru,
-    and those unlock items are removed from the item pool.
-- name: Grass Shuffle
-  command: grass-shuffle
-  type: singlechoice
-  choices:
-    - 'off'
-    - bundles
-    - blades
-  bits: 2
-  default: 'off'
-  help: One check per patch in bundles mode, or per blade in blades mode.
-- name: Small Tree Shuffle
-  command: tree-shuffle
-  type: singlechoice
-  choices:
-    - 'off'
-    - 'on'
-  bits: 1
-  default: 'off'
-  help: Cut small trees and bamboo for randomized items.
-- name: Sign Shuffle
-  command: sign-shuffle
-  type: singlechoice
-  choices:
-    - 'off'
-    - 'on'
-  bits: 1
-  default: 'off'
-  help: Cut signs for randomized items.

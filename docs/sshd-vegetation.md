@@ -3,18 +3,18 @@
 ## Supported Data
 
 Sources: LonLon-Labs/SSHD_APWorld, revision
-`0e65d71d8af29f45c4c850b60c55d89f3a3ced3c`, `Locations.py` and
+`e767692`, `Locations.py` and
 `sshd-rando-backend/data/world/*.yaml`.
 
 - `grass_shuffle=off`: no grass checks.
-- `grass_shuffle=bundles`: 854 patch checks.
-- `grass_shuffle=blades`: 12,579 independent blade checks, instead of patches.
+- `grass_shuffle=bundles`: 838 patch checks.
+- `grass_shuffle=blades`: 12,512 independent blade checks, instead of patches.
 - `tree_shuffle=on`: 91 small-tree/bamboo checks.
 - `sign_shuffle=on`: 8 sign checks (7 Central Skyloft, 1 Beedle's Island).
 
-Sign names and placement come from revision
+Sign support was introduced using revision
 `fa80a894466ac84fbb080d0d0427dce0e8c3489e` of the same repository.
-Its published world files still require Sword alone. The generator expands only
+Those world files required Sword alone. The generator expands only
 that exact sign-only rule to Sword, Gust Bellows, Slingshot, Clawshots, Bow or
 Bomb Bag, following Wesley's Discord clarification supplied on 2026-11-15.
 More specific requirements or a future `Can_Cut_Signs` macro are preserved.
@@ -22,7 +22,7 @@ More specific requirements or a future `Can_Cut_Signs` macro are preserved.
 These are dataset counts, not a fixed total for every seed. Other shuffle settings
 still control the existing location types. Missing shuffle options default to off.
 Each new location uses its upstream physical area and cutting requirement.
-Multiple access paths are retained. No new map coordinates are needed.
+Multiple access paths are retained. See [the default pack review](V2_DEFAULT_PACK.md) for missing coordinates.
 
 ## Interface
 
@@ -72,7 +72,9 @@ terminal open while testing; Ctrl+C stops its servers.
 
 ## Maintenance and Tests
 
-To update vegetation without overwriting unrelated baseline logic, use a matching
+For a catalogue change with removals or reused names, update the physical IDs
+in `scripts/sshdStableChecks.json` and regenerate with `generateSshdDump.mjs`.
+For additive vegetation updates only, use a matching
 upstream source checkout and run:
 
 ```text

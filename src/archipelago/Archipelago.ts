@@ -490,7 +490,8 @@ export function optionIndicesToOptions(
             if (option.command === 'excluded-locations') {
                 settings[option.command] = loadedVal;
             } else if (option.type === 'boolean') {
-                settings[option.command] = loadedVal === 1;
+                settings[option.command] =
+                    loadedVal === 1 || loadedVal === 'on';
             } else if (option.type === 'int') {
                 settings[option.command] = loadedVal;
             } else if (option.type === 'multichoice') {
@@ -504,6 +505,21 @@ export function optionIndicesToOptions(
                         : option.choices[loadedVal as number];
             }
         }
+    }
+    const requirePieces =
+        loadedOptions.require_triforce_pieces ??
+        loadedOptions.option_require_triforce_pieces;
+    const pieces = Number(
+        loadedOptions.required_triforce_pieces ??
+            loadedOptions.option_required_triforce_pieces,
+    );
+    if (
+        (requirePieces === 1 || requirePieces === 'on') &&
+        Number.isInteger(pieces) &&
+        pieces >= 0 &&
+        pieces <= 3
+    ) {
+        settings['triforce-door-pieces'] = pieces;
     }
     const applySingleChoiceAlias = (source: string, destination: string) => {
         const loadedVal =

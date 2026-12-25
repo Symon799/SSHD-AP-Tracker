@@ -105,7 +105,8 @@
             "item": "West Desert Statue Unlock"
         },
         {
-            "location": "Lanayru Desert - Desert Gorge Bird Statue",
+            "location": "Temple of Time - Desert Gorge Bird Statue",
+            "trackerName": "Lanayru Desert - Desert Gorge Bird Statue",
             "area": "Desert Gorge Statue",
             "world": "Lanayru",
             "item": "Desert Gorge Statue Unlock"

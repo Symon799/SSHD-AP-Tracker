@@ -174,7 +174,7 @@ test.describe('tracker with simulated Archipelago server', () => {
         await page
             .getByRole('button', { name: 'Central Skyloft', exact: true })
             .click();
-        const grass = page.getByLabel(/^Grass: 7\/26 checked/);
+        const grass = page.getByLabel(/^Grass: 7\/28 checked/);
         const trees = page.getByLabel(/^Trees: 0\/10 checked/);
         await expect(grass).toBeVisible();
         await expect(trees).toBeVisible();
@@ -247,7 +247,7 @@ test.describe('tracker with simulated Archipelago server', () => {
         await page
             .getByRole('button', { name: 'Central Skyloft', exact: true })
             .click();
-        await expect(page.getByLabel(/^Grass: 8\/26 checked/)).toBeVisible();
+        await expect(page.getByLabel(/^Grass: 8\/28 checked/)).toBeVisible();
         await trees.click();
         await expect(
             trees
@@ -267,7 +267,7 @@ test.describe('tracker with simulated Archipelago server', () => {
             animations: 'disabled',
         });
         await page.setViewportSize({ width: 850, height: 720 });
-        const narrowGrass = page.getByLabel(/^Grass: 8\/26 checked/);
+        const narrowGrass = page.getByLabel(/^Grass: 8\/28 checked/);
         await expect(narrowGrass.locator('..')).toHaveAttribute('open', '');
         for (const summary of [narrowGrass, trees]) {
             await expect(
@@ -316,7 +316,7 @@ test.describe('tracker with simulated Archipelago server', () => {
             .getByRole('button', { name: 'Central Skyloft', exact: true })
             .click();
         await expect(
-            page.getByLabel(/^Grass blades: 7\/363 checked/),
+            page.getByLabel(/^Grass blades: 7\/409 checked/),
         ).toBeVisible();
         await expect(page.locator('[data-vegetation-row]')).toHaveCount(0);
         await page.getByLabel(/^Grass blades:/).click();
@@ -340,7 +340,7 @@ test.describe('tracker with simulated Archipelago server', () => {
         await expect(page.getByRole('tooltip')).toBeVisible();
         await blade.click();
         await expect(
-            page.getByLabel(/^Grass blades: 8\/363 checked/),
+            page.getByLabel(/^Grass blades: 8\/409 checked/),
         ).toBeVisible();
         await expect(
             page.getByRole('button', {

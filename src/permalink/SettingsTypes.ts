@@ -55,6 +55,7 @@ export interface AllTypedOptions
         | 'starting-sword'
     > {
     [command: string]: OptionValue | undefined;
+    'triforce-door-pieces'?: number;
 
     rupeesanity: GeneratedOptions['rupeesanity'] | 'Vanilla';
 

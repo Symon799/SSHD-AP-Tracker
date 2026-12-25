@@ -847,7 +847,12 @@ export function parseLogic(raw: RawLogic): Logic {
                 const expr = parseExpr(locationRequirementExpression);
 
                 const check: LogicalCheck | undefined = checks[locationId];
-                const isPrimaryLocation = check && !location.startsWith('\\');
+                const primary = raw.checks[locationId]?.primary_area;
+                const isPrimaryLocation =
+                    check &&
+                    (primary
+                        ? primary === area.id
+                        : !location.startsWith('\\'));
                 if (check) {
                     if (isPrimaryLocation) {
                         const hintedRegion = getHintRegion(locationId);

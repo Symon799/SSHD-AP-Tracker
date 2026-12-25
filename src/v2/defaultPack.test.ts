@@ -1,6 +1,7 @@
 import { load } from 'js-yaml';
 import fs from 'node:fs';
 import { expect, it } from 'vitest';
+import { buildSshdApLocationResolver } from '../archipelago/locationMapping';
 import { parseLogic } from '../logic/Logic';
 import type { RawLogic } from '../logic/UpstreamTypes';
 import {
@@ -26,7 +27,7 @@ it('ships all three surface provinces alongside the Sky and Skyloft maps', () =>
     const document = decodeArchive(Buffer.concat(parts));
     expect(document.pack.name).toBe('SSHD V2 - Update V2');
     expect(document.pack.maps).toHaveLength(83);
-    expect(placedChecks(document.pack).size).toBe(15016);
+    expect(placedChecks(document.pack).size).toBe(14723);
     expect(document.pack.maps.map((map) => map.name)).toEqual(
         expect.arrayContaining([
             'Bug Heaven',
@@ -115,17 +116,75 @@ it('ships all three surface provinces alongside the Sky and Skyloft maps', () =>
     expect(mapFor({ stage: 'D301' })).toBe('Sandship 1F');
     expect(mapFor({ stage: 'D301_1' })).toBe('Lanayru Province');
 
-    const { areaGraph } = parseLogic(
+    const logic = parseLogic(
         load(fs.readFileSync('testData/sshd-dump.yaml', 'utf8')) as RawLogic,
     );
+    const { areaGraph } = logic;
     const routed = parsePack(applyDefaultPackEntrances(tracked, areaGraph));
     const map = (name: string) => routed.maps.find((m) => m.name === name)!;
     const checks = (mapId: string) => mapCheckIds(routed, mapId);
+    // The AP rename must not shift neighbouring markers or orphan old packs.
+    const resolve = buildSshdApLocationResolver(logic);
+    const central =
+        '\\Skyloft\\Central Skyloft\\Central Skyloft - Grass Patch ';
+    for (const n of [9, 11, 17, 18]) {
+        expect(resolve(`Central Skyloft - Grass Patch ${n}`)).toBe(central + n);
+    }
+    const patch = map('Skyloft').markers.find(
+        (marker) =>
+            marker.kind === 'checks' &&
+            marker.checkIds.includes(central + '10'),
+    );
+    if (patch?.kind !== 'checks')
+        throw new Error('Missing village grass marker');
+    for (let i = 0; i <= 43; i++) {
+        const suffix = i === 0 ? '' : ` - Blade ${i}`;
+        const name = `Skyloft Village - Grass Patch 1${suffix}`;
+        const id = central + '10' + suffix;
+        expect(logic.checks[id].name).toBe(name);
+        expect(resolve(name)).toBe(id);
+        expect(resolve(`Central Skyloft - Grass Patch 10${suffix}`)).toBe(id);
+        expect(patch.checkIds).toContain(id);
+    }
+    const skyMarkers = map('Skyloft').markers;
+    const patch29 = skyMarkers.find(
+        (m) => m.kind === 'checks' && m.checkIds.includes(central + '29'),
+    );
+    expect(patch29).toMatchObject({
+        x: 795,
+        y: 230,
+        checkIds: [
+            central + '29',
+            ...Array.from(
+                { length: 77 },
+                (_, i) => central + '29 - Blade ' + (i + 1),
+            ),
+        ],
+    });
+    const sign = resolve('Central Skyloft - Sign 7')!;
+    expect(
+        skyMarkers.filter(
+            (m) => m.kind === 'checks' && m.checkIds.includes(sign),
+        ),
+    ).toMatchObject([{ x: 908, y: 700 }]);
+    const placed = placedChecks(routed);
+    expect([...placed].filter((id) => !logic.checks[id])).toEqual([]);
+    const unplaced = Object.entries(logic.checks).filter(
+        ([id]) => !placed.has(id),
+    );
+    expect(unplaced).toHaveLength(192);
+    expect(
+        unplaced.every(([, check]) =>
+            /^(Central Skyloft - Grass Patch (5|27|28)|Lanayru Mine - Grass Patch (10|11|18|4[4-7]|49|57|62|63))( - Blade \d+)?$/.test(
+                check.name,
+            ),
+        ),
+    ).toBe(true);
     expect(checks('faron')).toHaveLength(5875);
-    expect(checks('eldin').length).toBeGreaterThanOrEqual(2515);
-    expect(checks('lanayru').length).toBeGreaterThan(3727);
+    expect(checks('eldin')).toHaveLength(2497);
+    expect(checks('lanayru')).toHaveLength(4440);
     expect(checks('skyloft').length).toBeGreaterThan(795);
-    expect(checks('world')).toHaveLength(15016);
+    expect(checks('world')).toHaveLength(14723);
     expect(Object.keys(routed.mapParents!)).toHaveLength(82);
     expect(routed.mapParents).toEqual(document.pack.mapParents);
     for (const [child, parent] of [

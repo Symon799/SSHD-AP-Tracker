@@ -115,8 +115,22 @@ function makeFullAreaName(worldName, areaName) {
     return `\\${worldName}\\${areaName}`;
 }
 
+// The December AP catalogue reused names for different objects. Keep the
+// original pack/save identity by physical object, including each blade suffix.
+const stableChecks = new Map(Object.entries(readYaml(
+    new URL('./sshdStableChecks.json', import.meta.url),
+)));
 function makeCheckId(areaId, locationName) {
-    return `${areaId}\\${locationName}`;
+    const suffix = locationName.match(/ - Blade \d+$/)?.[0] ?? '';
+    const root = locationName.slice(0, locationName.length - suffix.length);
+    const stable = stableChecks.get(root);
+    return stable ? stable + suffix : areaId + '\\' + locationName;
+}
+
+// Local access keys must expand to the stable check ID, even after an AP rename.
+export function locationAccessKey(areaId, checkId) {
+    const prefix = `${areaId}\\`;
+    return checkId.startsWith(prefix) ? checkId.slice(prefix.length) : checkId;
 }
 
 function addItemWithProgression(rawItems, itemName) {
@@ -613,7 +627,10 @@ function buildSshdDump() {
         const randoLocation = randoLocations.get(location.name);
         const types = randoLocation?.types ?? location.types;
         locationNameToCheckId.set(location.name, checkId);
+        if (Object.hasOwn(checks, checkId))
+            throw new Error('Duplicate tracker ID for ' + location.name);
         checks[checkId] = {
+            ...(!checkId.startsWith(primaryAreaId + '\\') && { primary_area: primaryAreaId }),
             'original item':
                 randoLocation?.originalItem ?? location.originalItem,
             type: getLocationType(types),
@@ -915,9 +932,7 @@ function buildSshdDump() {
                 continue;
             }
             const checkId = locationNameToCheckId.get(locationName);
-            const primaryAccess = primaryAccessByLocation.get(locationName);
-            const locationKey =
-                primaryAccess.area === area ? locationName : checkId;
+            const locationKey = locationAccessKey(areaId, checkId);
             rawArea.locations[locationKey] = convertRequirement(
                 normalizeSignRequirement(
                     String(requirement),
@@ -1151,6 +1166,8 @@ function buildSshdOptions() {
             continue;
         }
         const command = snakeToKebab(setting.name);
+        // Keep the tracker toggle boolean. The string 'off' is truthy in selectors.
+        if (command === 'triforce-required') continue;
         const help = setting.options
             .map((optionName) => {
                 const description = setting.descriptions[optionName];

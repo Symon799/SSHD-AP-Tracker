@@ -1,6 +1,6 @@
 import yaml from 'js-yaml';
 import fs from 'node:fs';
-import { readSshdVegetation } from './generateSshdDump.mjs';
+import { locationAccessKey, readSshdVegetation } from './generateSshdDump.mjs';
 
 const [root, apworldPath, mode] = process.argv.slice(2);
 if (!root || !apworldPath)
@@ -26,14 +26,13 @@ for (const entry of additions) {
         'original item': 'Green Rupee',
         type: entry.type,
         short_name: entry.name,
+        ...(!entry.id.startsWith(entry.accesses[0].area + '\\') && { primary_area: entry.accesses[0].area }),
     };
     items.add(entry.id);
     for (const access of entry.accesses) {
         const area = areas.get(access.area);
         if (!area) throw new Error(`Missing tracker area: ${access.area}`);
-        const key = entry.id.startsWith(`${area.name}\\`)
-            ? entry.name
-            : entry.id;
+        const key = locationAccessKey(area.name, entry.id);
         area.locations[key] = access.requirement;
     }
 }

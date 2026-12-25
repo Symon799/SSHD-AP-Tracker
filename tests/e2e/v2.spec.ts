@@ -330,6 +330,9 @@ test('V2 bundled markers resize independently of zoom and keep their counts', as
     await expect(
         page.getByTestId('map-stage').getByRole('img'),
     ).toHaveAttribute('alt', 'Skyloft');
+    await expect(
+        page.locator('[data-marker-id="skyloft-grass-29"]'),
+    ).toHaveText('77');
     const sizes = () =>
         page
             .locator('[data-marker-id]')
@@ -2102,7 +2105,7 @@ test('V2 repeat placements share check state and link colours match their conten
         'Repeated placements',
     );
     await expect(
-        page.getByText('2/15016 checks placed', { exact: true }),
+        page.getByText('2/14915 checks placed', { exact: true }),
     ).toHaveCSS('color', 'rgb(212, 71, 71)');
     // Repeating a placement through the catalogue is allowed too, not only on import.
     await page
@@ -2689,7 +2692,7 @@ test('V2 editor extracts one selected group and creates a sub-map from only sele
     const refs = pack.maps.flatMap((map) =>
         map.markers.flatMap((entry) => entry.checkIds ?? []),
     );
-    expect(refs).toHaveLength(15016);
+    expect(refs).toHaveLength(14915);
     expect(new Set(refs).size).toBe(refs.length);
 });
 
@@ -4221,9 +4224,9 @@ test('V2 catalogue selects and places all matches above 1000 and round-trips the
         exact: true,
     });
     const summary = page.getByText(/^\d+ matches · \d+ selected$/);
-    await search.fill('Lanayru Gorge');
-    const gorgeCount = Number((await summary.textContent())!.match(/^\d+/)![0]);
-    expect(gorgeCount).toBeGreaterThan(1000);
+    await search.fill('Lanayru');
+    const lanayruCount = Number((await summary.textContent())!.match(/^\d+/)![0]);
+    expect(lanayruCount).toBeGreaterThan(1000);
     const placeSelected = async (count: number, x: number) => {
         await selectAll.click();
         await expect(summary).toHaveText(
@@ -4241,10 +4244,10 @@ test('V2 catalogue selects and places all matches above 1000 and round-trips the
             page.getByText(`${count} checks`, { exact: true }),
         ).toBeVisible();
     };
-    await placeSelected(gorgeCount, 0.5);
+    await placeSelected(lanayruCount, 0.5);
     await search.fill('');
     const total = Number((await summary.textContent())!.match(/^\d+/)![0]);
-    expect(total).toBeGreaterThan(15000);
+    expect(total).toBe(14915);
     await placeSelected(total, 0.7);
     const download = page.waitForEvent('download');
     await page
@@ -4264,7 +4267,7 @@ test('V2 catalogue selects and places all matches above 1000 and round-trips the
         .filter((entry: { label: string }) => entry.label === 'Multi-check');
     expect(
         groups.map((entry: { checkIds: string[] }) => entry.checkIds.length),
-    ).toEqual([gorgeCount, total]);
+    ).toEqual([lanayruCount, total]);
     await page
         .getByLabel('Import pack', { exact: true })
         .setInputFiles(filename);
@@ -4456,7 +4459,7 @@ test('V2 editor drags a member out of a group and rejects invalid imports withou
         page.getByRole('button', { name: 'Load V1 layout', exact: true }),
     ).toHaveCount(0);
     await expect(
-        page.getByText('15016/15016 checks placed', { exact: true }),
+        page.getByText('14915/14915 checks placed', { exact: true }),
     ).toHaveCSS('color', 'rgb(35, 131, 70)');
     await expect(
         page.getByRole('status').filter({ hasText: 'Unexported changes' }),

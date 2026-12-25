@@ -64,13 +64,14 @@ export function applySshdWorldFeatures(dump, options) {
     for (const statue of features.statues) {
         const area = dump.areas.sub_areas[statue.world].sub_areas[statue.area];
         if (!area) throw new Error(`Missing bird statue area: ${statue.area}`);
-        const id = `${area.name}\\${statue.location}`;
+        const key = statue.trackerName ?? statue.location;
+        const id = area.name + '\\' + key;
         dump.checks[id] = {
             'original item': 'Green Rupee',
             type: 'Bird Statues, Custom Flag',
             short_name: statue.location,
         };
-        area.locations[statue.location] = 'True';
+        area.locations[key] = 'True';
         area.hint_region = statue.location.split(' - ')[0];
         items.add(id);
         items.add(statue.item);

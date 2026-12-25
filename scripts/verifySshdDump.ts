@@ -40,6 +40,7 @@ const state: RootState = {
         hasBeenModified: false,
         mappedExits: {},
         requiredDungeons: [],
+        apRequiredDungeons: [],
         hints: {},
         checkHints: {},
         settings,

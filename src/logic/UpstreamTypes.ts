@@ -61,6 +61,8 @@ export interface RawEntranceConnection {
 }
 
 export interface RawCheck {
+    /** Explicit when a saved check ID belongs to an older area. */
+    primary_area?: string;
     type: string | null;
     short_name: string;
     'original item': string;

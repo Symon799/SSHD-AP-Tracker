@@ -6,7 +6,10 @@ import {
     mergeApInventoryWithSeedItems,
     optionIndicesToOptions,
 } from '../archipelago/Archipelago';
-import { buildSshdApLocationResolver } from '../archipelago/locationMapping';
+import {
+    buildSshdApLocationResolver,
+    usesLegacyCatalogue,
+} from '../archipelago/locationMapping';
 import features from '../data/sshdWorldFeatures.json';
 import { defaultSettings } from '../permalink/Settings';
 import type { OptionDefs, TypedOptions } from '../permalink/SettingsTypes';
@@ -108,19 +111,50 @@ function stateWith(overrides: Partial<TypedOptions> = {}) {
     return store.getState();
 }
 
+it('uses the AP piece threshold for the Temple of Hylia doors', () => {
+    const settings = optionIndicesToOptions(options, {
+        option_triforce_required: 1,
+        option_require_triforce_pieces: 1,
+        option_required_triforce_pieces: 2,
+    });
+    expect(settings['triforce-required']).toBe(true);
+    expect(reachable({ Triforce: 1 }, settings)('\\Complete Triforce')).toBe(
+        false,
+    );
+    expect(reachable({ Triforce: 2 }, settings)('\\Complete Triforce')).toBe(
+        true,
+    );
+    const off = optionIndicesToOptions(options, {
+        option_triforce_required: 0,
+    });
+    expect(off['triforce-required']).toBe(false);
+    expect(reachable({}, off)('\\Complete Triforce')).toBe(true);
+});
+
 describe('SSHD vegetation checks', () => {
     it('maps all vegetation to real regions while sharing only reachability', () => {
         const counts = { grass: 0, grass_blade: 0, tree: 0, sign: 0 };
+        const byRegion = new Map(
+            Object.entries(logic.checksByHintRegion).map(
+                ([region, ids]) => [region, new Set(ids)] as const,
+            ),
+        );
+        const invalid: string[] = [];
         for (const [id, check] of Object.entries(logic.checks)) {
             if (!isVegetationType(check.type)) continue;
             counts[check.type]++;
-            expect(logic.itemBits[id]).toBeDefined();
-            expect(check.area).toBeTruthy();
-            expect(logic.checksByHintRegion[check.area!]).toContain(id);
+            if (
+                logic.itemBits[id] === undefined ||
+                !check.area ||
+                !byRegion.get(check.area)?.has(id)
+            ) {
+                invalid.push(id);
+            }
         }
+        expect(invalid).toEqual([]);
         expect(counts).toEqual({
-            grass: 854,
-            grass_blade: 12579,
+            grass: 838,
+            grass_blade: 12512,
             tree: 91,
             sign: 8,
         });
@@ -129,11 +163,11 @@ describe('SSHD vegetation checks', () => {
 
     it.each([
         { grass: 0, tree: 0, counts: { grass: 0, grass_blade: 0, tree: 0 } },
-        { grass: 1, tree: 0, counts: { grass: 854, grass_blade: 0, tree: 0 } },
+        { grass: 1, tree: 0, counts: { grass: 838, grass_blade: 0, tree: 0 } },
         {
             grass: 2,
             tree: 1,
-            counts: { grass: 0, grass_blade: 12579, tree: 91 },
+            counts: { grass: 0, grass_blade: 12512, tree: 91 },
         },
         { grass: 0, tree: 1, counts: { grass: 0, grass_blade: 0, tree: 91 } },
     ])(
@@ -156,24 +190,73 @@ describe('SSHD vegetation checks', () => {
     it('keeps grass cutting alternatives separate from tree requirements', () => {
         const base = { Loftwing: 1, Sailcloth: 1 };
         const grass =
-            '\\Skyloft\\Central Skyloft\\Central Skyloft - Grass Patch 1';
+            '\\Skyloft\\Central Skyloft\\Central Skyloft - Grass Patch 9';
         const blade = `${grass} - Blade 1`;
         const tree = '\\Skyloft\\Central Skyloft\\Central Skyloft - Tree 1';
         for (const optimized of [false, true]) {
+            const whip = reachable({ ...base, Whip: 1 }, {}, [], optimized);
+            const patch29 = grass.slice(0, -1) + '29';
+            expect(whip(patch29)).toBe(false);
+            expect(whip(grass.slice(0, -1) + '1')).toBe(false); // Cave entrance requires cutting logs.
+            const claws = reachable(
+                { ...base, Whip: 1, Clawshots: 1 },
+                {},
+                [],
+                optimized,
+            );
+            expect(claws(patch29)).toBe(true);
+            expect(claws(patch29 + ' - Blade 77')).toBe(true);
             expect(reachable(base, {}, [], optimized)(grass)).toBe(false);
-            expect(
-                reachable({ ...base, Whip: 1 }, {}, [], optimized)(grass),
-            ).toBe(true);
-            expect(
-                reachable({ ...base, Whip: 1 }, {}, [], optimized)(blade),
-            ).toBe(true);
-            expect(
-                reachable({ ...base, Whip: 1 }, {}, [], optimized)(tree),
-            ).toBe(false);
+            expect(whip(grass)).toBe(true);
+            expect(whip(blade)).toBe(true);
+            expect(whip(tree)).toBe(false);
             expect(
                 reachable({ ...base, 'Bomb Bag': 1 }, {}, [], optimized)(tree),
             ).toBe(true);
         }
+    });
+
+    it('resolves reused names by AP catalogue and retains the original physical IDs', () => {
+        const modern = buildSshdApLocationResolver(logic);
+        const legacy = buildSshdApLocationResolver(
+            logic,
+            usesLegacyCatalogue({ 1: 'Ancient Cistern - Grass Patch 33' }),
+        );
+        expect(
+            usesLegacyCatalogue({ 1: 'Floria Waterfall - Grass Patch 1' }),
+        ).toBe(false);
+        for (const [before, after] of [
+            ['Lanayru Mine - Grass Patch 10', 'Lanayru Mine - Grass Patch 12'],
+            [
+                'Lanayru Mine - Grass Patch 10 - Blade 1',
+                'Lanayru Mine - Grass Patch 12 - Blade 1',
+            ],
+            ['Temple of Hylia - Pot 1', 'Sealed Temple - Pot 1'],
+        ]) {
+            expect(legacy(before)).toBeDefined();
+            expect(legacy(before)).toBe(modern(after));
+            expect(modern(before)).not.toBe(legacy(before));
+        }
+        expect(modern('Lanayru Desert - Desert Gorge Bird Statue')).toBe(
+            modern('Temple of Time - Desert Gorge Bird Statue'),
+        );
+        const ids = Object.keys(raw.checks);
+        expect(
+            ids.filter((id) => modern(raw.checks[id].short_name) !== id),
+        ).toEqual([]);
+    });
+
+    it('keeps the lava blade separate from the rest of Fire Sanctuary patch 5', () => {
+        const room =
+            raw.areas.sub_areas['Fire Sanctuary'].sub_areas[
+                'Fire Sanctuary First Room'
+            ];
+        const patch = 'Fire Sanctuary - Grass Patch 5';
+        expect(room.locations![patch]).toBe('\\Can Cut Grass');
+        expect(room.locations![patch + ' - Blade 17']).toBe('\\Can Cut Grass');
+        expect(room.locations![patch + ' - Blade 18']).toBe(
+            '\\Can Cut Grass & \\Beetle',
+        );
     });
 
     it('synchronizes blades independently even when their access is shared', () => {
@@ -340,7 +423,7 @@ describe('SSHD post-Fire-Dragon pots', () => {
                 raw.areas.sub_areas.Eldin.sub_areas[area].locations![
                     `${area} - Pot ${neighbor}`
                 ],
-            ).toBe('True');
+            ).toBe(area === 'Bokoblin Base Prison' ? '\\Mogma Mitts' : 'True');
             const firstRoom =
                 raw.areas.sub_areas.Eldin.sub_areas['Volcano First Room'];
             for (const number of [3, 4, 5]) {
@@ -363,7 +446,7 @@ describe('SSHD bird statues and goddess chest options', () => {
             expect(birdStatueItems).toContain(statue.item);
             const id = resolve(statue.location)!;
             expect(id).toBe(
-                `\\${statue.world}\\${statue.area}\\${statue.location}`,
+                `\\${statue.world}\\${statue.area}\\${statue.trackerName ?? statue.location}`,
             );
             expect(logic.checks[id].type).toBe('bird_statue');
             const region = regions.find(

@@ -32,9 +32,30 @@ updated The Sky, Bug Heaven and Fire Dragon's Lair artwork, adjusted Fire
 Sanctuary placements, and added the Owlan delivery note. Ray's full hierarchy
 is preserved, including Hall of Robots under LMF Boss Room and Volcano Caves
 under Volcano Summit.
-The pack contains 83 maps and 15,016 unique check placements,
-with no unused or byte-identical duplicate images. It is used for a fresh
-workspace and the editor's **New pack** action. Authored placements are preserved.
+The rust-client catalogue at e767692 uses 14,881 AP locations. The tracker
+includes 34 additional logic entries. The default pack places 14,723 distinct
+checks across 83 maps. Fresh workspaces and **New pack** use this layout.
+All 83 images were preserved. Edited local drafts remain separate.
+
+### Catalogue migration at e767692
+
+- Keep existing marker IDs for the same physical objects across renames.
+  Both generators use `scripts/sshdStableChecks.json` for renamed checks and
+  reused names. Compare stage, room, layer and object before updating this
+  table. Blade IDs follow their parent patch. Remove retired references.
+- On Skyloft, check the estimated position of Central Skyloft Grass Patch 29
+  and its 77 blades at (795, 230) in game. Sign 7 shares the Bazaar marker
+  at (908, 700). Verify both against Wesley's screenshots.
+- The previous marker at (325, 878) also contained patch 5. Place it in
+  Waterfall Cave with patches 27 and 28 after verifying their positions.
+  Lanayru Mine patches 10, 11, 18, 44 through 47, 49, 57, 62 and 63
+  also need placement and Past/Present verification. These 14 patches
+  and 178 blades remain available in the editor's unplaced list.
+- Keep the published Temple of Hylia logic for Sealed Temple pots 1 through
+  12 pending confirmation of the individual time periods.
+- No new entrance bindings or player-following rules. The audit still finds
+  74 of 310 links bound, 55 to verify, 26 to add, 187 of 188 arrivals mapped
+  and 111 rules on 79 maps. See the checklist below for exclusions.
 
 Existing IndexedDB drafts take precedence, including older default packs.
 Updating the deployed ZIP never replaces an existing local draft. Export a

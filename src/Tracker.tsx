@@ -16,7 +16,10 @@ import {
     useTrackerTelemetry,
 } from './archipelago/ClientHooks';
 import { rustEntranceCandidates } from './archipelago/entranceConnections';
-import { buildSshdApLocationResolver } from './archipelago/locationMapping';
+import {
+    buildSshdApLocationResolver,
+    usesLegacyCatalogue,
+} from './archipelago/locationMapping';
 import CustomizationModal from './customization/CustomizationModal';
 import {
     autoRegionLoadingSelector,
@@ -228,6 +231,7 @@ export function TrackerContents({
         const clientLocationCallback = (locs: string[]) => {
             const resolveApLocation = buildSshdApLocationResolver(
                 logicRef.current,
+                usesLegacyCatalogue(apClient.idToLocation),
             );
             const mappedChecks: string[] = [];
             const newlyUnmappedLocations: string[] = [];

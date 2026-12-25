@@ -43,7 +43,7 @@ describe('SSHD generated dump', () => {
         ) as RawLogic;
         const logic = parseLogic(raw);
 
-        expect(Object.keys(raw.checks)).toHaveLength(14982);
+        expect(Object.keys(raw.checks)).toHaveLength(14881);
         expect(
             logic.checks[
                 "\\Skyloft\\Knight Academy\\Knight Academy - Fledge's Gift"
@@ -96,7 +96,7 @@ describe('SSHD generated dump', () => {
             },
             { pots: 0, pumpkins: 0, barrels: 0 },
         );
-        expect(sanityCounts).toEqual({ pots: 306, pumpkins: 67, barrels: 156 });
+        expect(sanityCounts).toEqual({ pots: 288, pumpkins: 67, barrels: 156 });
         expect(
             Object.keys(logic.areaGraph.entranceConnections).length,
         ).toBeGreaterThan(180);

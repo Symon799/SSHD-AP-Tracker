@@ -16,16 +16,12 @@ describe('vegetation reachability sharing', () => {
         const same = vegetationAccessAliases(raw);
         expect(same[first]).toBeDefined();
         expect(same[first]).toBe(same[second]);
-        const central =
-            raw.areas.sub_areas.Skyloft.sub_areas['Central Skyloft'];
-        const key = 'Central Skyloft - Grass Patch 1 - Blade 2';
-        const original = central.locations![key];
-        raw.areas.sub_areas.Skyloft.sub_areas['Central Skyloft'].locations![
-            'Central Skyloft - Grass Patch 1 - Blade 2'
-        ] = 'Clawshots';
+        const cave = raw.areas.sub_areas.Skyloft.sub_areas['Waterfall Cave'];
+        const original = cave.locations![second];
+        cave.locations![second] = 'Clawshots';
         const different = vegetationAccessAliases(raw);
         expect(different[first]).not.toBe(different[second]);
-        central.locations![key] = original;
+        cave.locations![second] = original;
         raw.areas.sub_areas.Skyloft.sub_areas['Upper Skyloft'].locations![
             second
         ] = 'Bomb Bag';
