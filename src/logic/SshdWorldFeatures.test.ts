@@ -131,6 +131,26 @@ it('uses the AP piece threshold for the Temple of Hylia doors', () => {
     expect(reachable({}, off)('\\Complete Triforce')).toBe(true);
 });
 
+it('allows all Sealed Temple pots before opening the Gate of Time', () => {
+    const resolve = buildSshdApLocationResolver(logic);
+    const canReach = reachable({
+        Loftwing: 1,
+        Sailcloth: 1,
+        'Emerald Tablet': 1,
+    });
+    expect(canReach(resolve('Sealed Temple - Chest near The Old One')!)).toBe(
+        true,
+    );
+    for (let i = 1; i <= 12; i++) {
+        const id = resolve(`Sealed Temple - Pot ${i}`)!;
+        expect(logic.checks[id].area).toBe('Sealed Grounds');
+        expect(canReach(id)).toBe(true);
+    }
+    for (let i = 1; i <= 4; i++) {
+        expect(canReach(resolve(`Temple of Hylia - Pot ${i}`)!)).toBe(false);
+    }
+});
+
 describe('SSHD vegetation checks', () => {
     it('maps all vegetation to real regions while sharing only reachability', () => {
         const counts = { grass: 0, grass_blade: 0, tree: 0, sign: 0 };

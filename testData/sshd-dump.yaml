@@ -22451,50 +22451,62 @@ checks:
     type: Pots, Custom Flag
     short_name: Lanayru Caves - Pot 13
   \Faron\Temple of Hylia\Temple of Hylia - Pot 1:
+    primary_area: \Faron\Sealed Temple
     original item: Green Rupee
     type: Pots, Custom Flag
     short_name: Sealed Temple - Pot 1
   \Faron\Temple of Hylia\Temple of Hylia - Pot 2:
+    primary_area: \Faron\Sealed Temple
     original item: Green Rupee
     type: Pots, Custom Flag
     short_name: Sealed Temple - Pot 2
   \Faron\Temple of Hylia\Temple of Hylia - Pot 3:
+    primary_area: \Faron\Sealed Temple
     original item: Green Rupee
     type: Pots, Custom Flag
     short_name: Sealed Temple - Pot 3
   \Faron\Temple of Hylia\Temple of Hylia - Pot 4:
+    primary_area: \Faron\Sealed Temple
     original item: Green Rupee
     type: Pots, Custom Flag
     short_name: Sealed Temple - Pot 4
   \Faron\Temple of Hylia\Temple of Hylia - Pot 5:
+    primary_area: \Faron\Sealed Temple
     original item: Green Rupee
     type: Pots, Custom Flag
     short_name: Sealed Temple - Pot 5
   \Faron\Temple of Hylia\Temple of Hylia - Pot 6:
+    primary_area: \Faron\Sealed Temple
     original item: Green Rupee
     type: Pots, Custom Flag
     short_name: Sealed Temple - Pot 6
   \Faron\Temple of Hylia\Temple of Hylia - Pot 7:
+    primary_area: \Faron\Sealed Temple
     original item: Green Rupee
     type: Pots, Custom Flag
     short_name: Sealed Temple - Pot 7
   \Faron\Temple of Hylia\Temple of Hylia - Pot 8:
+    primary_area: \Faron\Sealed Temple
     original item: Green Rupee
     type: Pots, Custom Flag
     short_name: Sealed Temple - Pot 8
   \Faron\Temple of Hylia\Temple of Hylia - Pot 9:
+    primary_area: \Faron\Sealed Temple
     original item: Green Rupee
     type: Pots, Custom Flag
     short_name: Sealed Temple - Pot 9
   \Faron\Temple of Hylia\Temple of Hylia - Pot 10:
+    primary_area: \Faron\Sealed Temple
     original item: Green Rupee
     type: Pots, Custom Flag
     short_name: Sealed Temple - Pot 10
   \Faron\Temple of Hylia\Temple of Hylia - Pot 11:
+    primary_area: \Faron\Sealed Temple
     original item: Green Rupee
     type: Pots, Custom Flag
     short_name: Sealed Temple - Pot 11
   \Faron\Temple of Hylia\Temple of Hylia - Pot 12:
+    primary_area: \Faron\Sealed Temple
     original item: Green Rupee
     type: Pots, Custom Flag
     short_name: Sealed Temple - Pot 12
@@ -85756,6 +85768,18 @@ areas:
             Sealed Temple - Blow Triforce Symbol on Northeast Archway behind Bird Statue: Gust Bellows
             Sealed Temple - Blow Triforce Symbol on Southwest Archway behind Bird Statue: Gust Bellows
             Sealed Temple - Blow Triforce Symbol on Northwest Archway behind Bird Statue: Gust Bellows
+            \Faron\Temple of Hylia\Temple of Hylia - Pot 1: 'True'
+            \Faron\Temple of Hylia\Temple of Hylia - Pot 2: 'True'
+            \Faron\Temple of Hylia\Temple of Hylia - Pot 3: 'True'
+            \Faron\Temple of Hylia\Temple of Hylia - Pot 4: 'True'
+            \Faron\Temple of Hylia\Temple of Hylia - Pot 5: 'True'
+            \Faron\Temple of Hylia\Temple of Hylia - Pot 6: 'True'
+            \Faron\Temple of Hylia\Temple of Hylia - Pot 7: 'True'
+            \Faron\Temple of Hylia\Temple of Hylia - Pot 8: 'True'
+            \Faron\Temple of Hylia\Temple of Hylia - Pot 9: 'True'
+            \Faron\Temple of Hylia\Temple of Hylia - Pot 10: 'True'
+            \Faron\Temple of Hylia\Temple of Hylia - Pot 11: 'True'
+            \Faron\Temple of Hylia\Temple of Hylia - Pot 12: 'True'
         Temple of Hylia:
           name: \Faron\Temple of Hylia
           abstract: false
@@ -85769,18 +85793,6 @@ areas:
           sub_areas: {}
           locations:
             \Plant Life Tree Seedling: Life Tree Seedling & \Digging Mitts
-            Temple of Hylia - Pot 1: 'True'
-            Temple of Hylia - Pot 2: 'True'
-            Temple of Hylia - Pot 3: 'True'
-            Temple of Hylia - Pot 4: 'True'
-            Temple of Hylia - Pot 5: 'True'
-            Temple of Hylia - Pot 6: 'True'
-            Temple of Hylia - Pot 7: 'True'
-            Temple of Hylia - Pot 8: 'True'
-            Temple of Hylia - Pot 9: 'True'
-            Temple of Hylia - Pot 10: 'True'
-            Temple of Hylia - Pot 11: 'True'
-            Temple of Hylia - Pot 12: 'True'
             Temple of Hylia - Pot 13: 'True'
             Temple of Hylia - Pot 14: 'True'
             Temple of Hylia - Pot 15: 'True'

@@ -51,8 +51,9 @@ All 83 images were preserved. Edited local drafts remain separate.
   Lanayru Mine patches 10, 11, 18, 44 through 47, 49, 57, 62 and 63
   also need placement and Past/Present verification. These 14 patches
   and 178 blades remain available in the editor's unplaced list.
-- Keep the published Temple of Hylia logic for Sealed Temple pots 1 through
-  12 pending confirmation of the individual time periods.
+- Wesley confirmed Sealed Temple pots 1 through 12 are all in the present.
+  Keep their existing markers and IDs. Only the four Temple of Hylia pots
+  require access to the past.
 - No new entrance bindings or player-following rules. The audit still finds
   74 of 310 links bound, 55 to verify, 26 to add, 187 of 188 arrivals mapped
   and 111 rules on 79 maps. See the checklist below for exclusions.

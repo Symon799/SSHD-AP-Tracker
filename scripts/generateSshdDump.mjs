@@ -573,6 +573,17 @@ function buildSshdDump() {
     );
     const randoLocations = loadRandoLocations(sshdRandoRoot);
     const worldAreas = loadWorldAreas(sshdRandoRoot);
+    // Wesley confirmed these pots are in the present. Only correct the
+    // misplaced entries in Faron.yaml until upstream moves them.
+    const present = worldAreas.find((area) => area.name === 'Sealed Temple');
+    const past = worldAreas.find((area) => area.name === 'Temple of Hylia');
+    for (let i = 1; i <= 12; i++) {
+        const name = `Sealed Temple - Pot ${i}`;
+        if (past.locations[name] === 'Nothing' && !(name in present.locations)) {
+            present.locations[name] = past.locations[name];
+            delete past.locations[name];
+        }
+    }
     const entranceShuffleData = loadEntranceShuffleData(sshdRandoRoot);
     const locationAccesses = buildLocationAccesses(worldAreas);
     const eventAliasesByToken = buildEventAliases(worldAreas);
